@@ -1,3 +1,4 @@
+import { config } from "../config.js";
 import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import { Vector3, Color3 } from "@babylonjs/core/Maths/math";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -11,14 +12,14 @@ export default class HeadLight {
       "spotLight",
       new Vector3(0, 70, -10),
       new Vector3(1, 0, 1),
-      Math.PI / 3,
+      config.headLight.angle,
       28.0,
       scene,
     );
     light.shadowEnabled = false;
-    light.range = 80.0;
+    light.range = config.headLight.range;
     light.diffuse = new Color3(5, 5, 5);
-    light.intensity = 0.8;
+    light.intensity = config.headLight.intensity;
     this.light = light;
 
     // Apu tähtäämiseen

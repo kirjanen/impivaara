@@ -1,3 +1,4 @@
+import { config } from "./config.js";
 import "@babylonjs/core/Loading/Plugins/babylonFileLoader";
 import "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
@@ -58,7 +59,7 @@ class Game {
     this.skybox = this.createSkyBox(scene);
 
     this.terrain = new Terrain();
-    this.waterLevel = 0; //Math.floor((this.terrain.hm.getY(0, 0) - 25) / 5) * 5;
+    this.waterLevel = config.terrain.waterLevel; //Math.floor((this.terrain.hm.getY(0, 0) - 25) / 5) * 5;
     this.course = new Course(this.terrain.hm, this.waterLevel);
 
     const ribbon = this.terrain.createRibbon(scene);
@@ -70,7 +71,7 @@ class Game {
 
     this.createWater(scene);
     this.camera = this.createCamera(canvas, this.scene);
-    this.camera.speed = 0.3;
+    this.camera.speed = config.player.speed;
     this.lastCameraY = 0.0;
     // this.scene.debugLayer.show();
 
@@ -118,14 +119,14 @@ class Game {
         }
         this.ready = count == n;
         if (this.ready) {
-          this.startTime = Date.now() + 5000;
+          this.startTime = Date.now() + config.game.countdownSeconds * 1000;
           console.log("this.startTime", this.startTime);
         }
         if (this.ready) this.loadingDisplay.setText("");
       } else if (this.ready) {
         const time = Date.now();
         if (this.startTime > time) this.loadingDisplay.setText("Ready...");
-        else if (this.startTime + 1000 > time) {
+        else if (this.startTime + config.game.goSeconds * 1000 > time) {
           this.loadingDisplay.setText("GO!");
           this.started = true;
         } else this.loadingDisplay.setText("");
@@ -158,7 +159,7 @@ class Game {
     const d = cy - py;
     const y = py + d / 4.0;
     this.lastCameraY = y;
-    return 2.0 + y;
+    return config.player.eyeHeight + y;
   }
 
   /**
@@ -250,7 +251,7 @@ class Game {
    */
   isGoodPlace(y) {
     // Älä pistä rantaan tai veteen.
-    if (y <= 5.0) return false;
+    if (y <= config.terrain.waterLevel + config.terrain.minLandHeight) return false;
     return true;
   }
 
@@ -266,8 +267,8 @@ class Game {
     let z;
     // Generate locations
     do {
-      x = 1024 * Math.random();
-      z = 1024 * Math.random();
+      x = config.terrain.size * Math.random();
+      z = config.terrain.size * Math.random();
       y = this.terrain.getY(x, z);
     } while (!this.isGoodPlace(y));
     const pos = new Vector3(x, y, z);
@@ -289,7 +290,7 @@ class Game {
           min: 0.3,
           max: 2.0,
         },
-        count: 1600,
+        count: config.forest.pines,
         drawDistance: 200.0,
         placer: (obj) => this.placeRandomly(obj),
         adder: (obj) => this.placeRandomlyToLand(obj),
@@ -306,7 +307,7 @@ class Game {
           min: 0.3,
           max: 2.0,
         },
-        count: 2000,
+        count: config.forest.spruces,
         drawDistance: 150.0,
         adder: (obj) => this.placeRandomlyToLand(obj),
       },
@@ -322,7 +323,7 @@ class Game {
           min: 0.3,
           max: 2.0,
         },
-        count: 300,
+        count: config.forest.rocks,
         drawDistance: 100.0,
         adder: (obj) => this.placeRandomlyToLand(obj),
       },
@@ -378,7 +379,7 @@ class Game {
       obj.position = pos.add(item.translate);
 
       // Rastit näkymään kaukaa
-      obj.drawDistance = 1024;
+      obj.drawDistance = config.terrain.size;
     }
   }
 
@@ -444,14 +445,14 @@ class Game {
       scene,
     );
     waterSurface.rotation.x = Math.PI / 2;
-    waterSurface.position.y = 0; // this.waterLevel + 20;
+    waterSurface.position.y = config.terrain.waterLevel; // this.waterLevel + 20;
 
     const water = new StandardMaterial("mirrorMat", scene);
     water.backFaceCulling = true;
     water.diffuseColor = new Color3(0.1, 0.1, 0.25);
     water.emissiveColor = new Color3(0.0, 0.0, 0.05);
     const mirror = new MirrorTexture("mirrorText", { ratio: 1.0 }, scene, true);
-    mirror.mirrorPlane = new Plane(0, -1, 0, 1);
+    mirror.mirrorPlane = new Plane(0, -1, 0, config.terrain.waterLevel + 1);
     mirror.renderList = [this.skybox, this.ribbon];
     mirror.level = 0.3;
 

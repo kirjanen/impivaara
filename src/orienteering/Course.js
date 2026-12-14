@@ -1,3 +1,4 @@
+import { config } from "../config.js";
 export default class Course {
   /**
    * @param {import("../terrain/HeightMap.js").default} heightMap
@@ -44,7 +45,7 @@ export default class Course {
     while (true) {
       const x = Math.floor((x2 - x1) * Math.random() + x1);
       const z = Math.floor((z2 - z1) * Math.random() + z1);
-      if (hm.get(x, z) > waterLevel + 5.0) return { x, z };
+      if (hm.get(x, z) > waterLevel + config.terrain.minLandHeight) return { x, z };
       c++;
       if (c > 100) {
         console.log("limit");

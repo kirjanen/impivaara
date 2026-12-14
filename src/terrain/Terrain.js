@@ -1,3 +1,4 @@
+import { config } from "../config.js";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Vector3 } from "@babylonjs/core/Maths/math";
 import HeightMap from "./HeightMap.js";
@@ -26,7 +27,7 @@ class Terrain {
     hm256.smooth(5);
     hm256.multiply(1.0);
 
-    const hm = new HeightMap(1024, 1024);
+    const hm = new HeightMap(config.terrain.size, config.terrain.size);
     hm.randomize();
     hm.setEdge(0.5);
     hm.multiply(0.4);

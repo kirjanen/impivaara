@@ -1,3 +1,4 @@
+import { config } from "../config.js";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -11,13 +12,13 @@ export default class Map {
    * @param {import("./Course.js").default} course
    */
   constructor(scene, terrain, course) {
-    const reso = 4096;
+    const reso = config.map.resolution;
     const texture = new DynamicTexture("paperiTexture", reso, scene);
     const ctx = texture.getContext();
     const paperMaterial = new StandardMaterial("paperiPinta", scene);
-    this.waterLevel = 0;
+    this.waterLevel = config.terrain.waterLevel;
     this.translate = new Vector3(0, 0, 1.0);
-    this.paperSize = 1.4;
+    this.paperSize = config.map.paperSize;
     paperMaterial.bumpTexture = new Texture("10922-normal.jpg", scene);
     paperMaterial.diffuseTexture = texture;
     paperMaterial.specularColor = new Color3(0.1, 0.1, 0.1);
@@ -43,7 +44,7 @@ export default class Map {
    * @param {import("./Course.js").default} course
    */
   draw(ctx, reso, terrain, course) {
-    const multi = 4;
+    const multi = reso / config.terrain.size;
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, reso, reso);
 
@@ -90,7 +91,7 @@ export default class Map {
     for (let i = 0; i < 10; i++) {
       // viivaväli 30mm
       ctx.moveTo(multi * (300 * i), reso - 0);
-      ctx.lineTo(multi * (300 * i), reso - multi * 1024);
+      ctx.lineTo(multi * (300 * i), reso - multi * config.terrain.size);
     }
     ctx.stroke();
 
@@ -202,8 +203,8 @@ export default class Map {
     const mz = (control1.z + control2.z) / 2;
 
     // Rastivälin keskipiste kartalla
-    const kx = this.paperSize / 2 - (this.paperSize * mx) / 1024;
-    const kz = this.paperSize / 2 - (this.paperSize * mz) / 1024;
+    const kx = this.paperSize / 2 - (this.paperSize * mx) / config.terrain.size;
+    const kz = this.paperSize / 2 - (this.paperSize * mz) / config.terrain.size;
 
     this.mesh.position.x = camera.position.x + kx;
     this.mesh.position.y = camera.position.y;
