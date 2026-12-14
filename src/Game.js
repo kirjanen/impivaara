@@ -1,3 +1,4 @@
+import { RaceClock, GameState } from "./orienteering/RaceClock.js";
 import Player from "./player/Player.js";
 import { loadForest } from "./environment/Forest.js";
 import { loadRocks } from "./environment/Rocks.js";
@@ -22,7 +23,7 @@ import Map from "./orienteering/Map.js";
 
 class Game {
   constructor() {
-    this.started = false;
+    this.race = new RaceClock();
     this.nextControl = 1;
     this.fpsDisplay = new FpsDisplay();
     this.posDisplay = new PositionDisplay();
@@ -31,8 +32,7 @@ class Game {
 
     const canvas = document.getElementById("renderCanvas");
     if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Missing #renderCanvas");
-    this.ready = false;
-    this.startTime = 0;
+
     /** @type {{mesh:import("@babylonjs/core").InstancedMesh,distance:number}[]} */
     this.instances = [];
     this.engine = new Engine(canvas);
@@ -78,26 +78,13 @@ class Game {
       this.map.move(this.player.camera, this.course.controls[0], this.course.controls[1]);
     });
 
-    // For waiting loading, and start
     this.scene.registerBeforeRender(() => {
-      if (this.ready) {
-        const time = Date.now();
-        if (this.startTime > time) this.loadingDisplay.setText("Ready...");
-        else if (this.startTime + config.game.goSeconds * 1000 > time) {
-          this.loadingDisplay.setText("GO!");
-          this.started = true;
-        } else this.loadingDisplay.setText("");
-      }
-    });
-
-    // For showing time
-    this.scene.registerBeforeRender(() => {
-      if (this.started) {
-        this.clockDisplay.updateTime(Date.now() - this.startTime);
-      }
+      this.race.update();
+      this.loadingDisplay.setText(this.race.message);
+      if (this.race.state === GameState.RUNNING)
+        this.clockDisplay.updateTime(this.race.elapsed);
     });
   }
-
   async loadEnvironment() {
     const { scene, terrain, course } = this;
     try {
@@ -107,12 +94,9 @@ class Game {
         loadControls(scene, terrain, course),
       ]);
       this.instances = groups.flat();
-      this.ready = true;
-      this.startTime = Date.now() + config.game.countdownSeconds * 1000;
+      this.race.countdown();
     } catch (error) {
-      this.loadingDisplay.setText(
-        error instanceof Error ? error.message : "Loading failed",
-      );
+      this.race.fail(error instanceof Error ? error.message : "Loading failed");
       console.error(error);
     }
   }

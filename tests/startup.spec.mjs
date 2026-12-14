@@ -36,7 +36,10 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await page.waitForFunction(
       () => {
         const game = window.__impivaara;
-        return game?.ready && game.loadingDisplay.getControl().text === "Ready...";
+        return (
+          game?.race.state === "countdown" &&
+          game.loadingDisplay.getControl().text === "Ready..."
+        );
       },
       null,
       { timeout: 35000 },
@@ -44,7 +47,9 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await page.waitForFunction(
       () => {
         const game = window.__impivaara;
-        return game.started && game.loadingDisplay.getControl().text === "GO!";
+        return (
+          game.race.state === "running" && game.loadingDisplay.getControl().text === "GO!"
+        );
       },
       null,
       { timeout: 10000 },
