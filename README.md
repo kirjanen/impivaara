@@ -7,3 +7,24 @@ PS4-tier or better graphich card is recommended.
 
 Currently the game is in early development phase. So keep waiting please...
 
+
+## Development
+
+Use Node.js 26 LTS and run `npm ci` after cloning.
+Run `npm run dev` and open the local URL printed by Vite, or use
+`npm start` to open the browser automatically. Stop with Ctrl+C.
+
+Keep runtime assets in `public/`. Vite copies them into `build/` when
+you run `npm run build`. Use `npm run preview` to test that build.
+The old local `dist/` directory is not needed for development or deployment.
+
+## Browser smoke test
+
+Run `npm test` from the project root after `npm ci`. Windows uses
+Microsoft Edge. On other platforms install Chromium once with
+`npx playwright install chromium`. Use `npm run test:headed` to watch.
+
+The test starts and stops Vite on 127.0.0.1:5187. Leave this port free.
+It checks WebGL, the terrain, map, course, models, resource requests,
+countdown and advancing race clock. Browser errors fail the test.
+Look in `test-results/` for a screenshot after a failed browser check.
