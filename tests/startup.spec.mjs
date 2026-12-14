@@ -71,7 +71,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
         webgl: game.engine.webGLVersion >= 1,
         terrain: game.ribbon.getTotalVertices() > 0,
         map: game.map.mesh.material.diffuseTexture.isReady(),
-        course: game.rata.controls.length > 1,
+        course: game.course.controls.length > 1,
         models: game.conf.length > 0 && game.conf.every((item) => item.ready),
       };
     });

@@ -7,55 +7,55 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 export default class Map {
   /**
    * @param {import("@babylonjs/core").Scene} scene
-   * @param {import("./Terrain").default} terrain
-   * @param {import("./Rata").default} rata
+   * @param {import("../terrain/Terrain.js").default} terrain
+   * @param {import("./Course.js").default} course
    */
-  constructor(scene, terrain, rata) {
+  constructor(scene, terrain, course) {
     const reso = 4096;
     const texture = new DynamicTexture("paperiTexture", reso, scene);
     const ctx = texture.getContext();
     const paperMaterial = new StandardMaterial("paperiPinta", scene);
-    this.vesiraja = 0;
+    this.waterLevel = 0;
     this.translate = new Vector3(0, 0, 1.0);
     this.paperSize = 1.4;
     paperMaterial.bumpTexture = new Texture("10922-normal.jpg", scene);
     paperMaterial.diffuseTexture = texture;
     paperMaterial.specularColor = new Color3(0.1, 0.1, 0.1);
 
-    const karttaMesh = MeshBuilder.CreatePlane(
+    const mapMesh = MeshBuilder.CreatePlane(
       "plane",
       { height: this.paperSize, width: this.paperSize },
       scene,
     );
-    karttaMesh.position.y = 100.0;
-    karttaMesh.material = paperMaterial;
+    mapMesh.position.y = 100.0;
+    mapMesh.material = paperMaterial;
 
-    this.draw(ctx, reso, terrain, rata);
+    this.draw(ctx, reso, terrain, course);
     texture.update();
 
-    this.mesh = karttaMesh;
+    this.mesh = mapMesh;
   }
 
   /**
    * @param {import("@babylonjs/core").ICanvasRenderingContext} ctx
    * @param {number} reso
-   * @param {import("./Terrain").default} terrain
-   * @param {import("./Rata").default} rata
+   * @param {import("../terrain/Terrain.js").default} terrain
+   * @param {import("./Course.js").default} course
    */
-  draw(ctx, reso, terrain, rata) {
+  draw(ctx, reso, terrain, course) {
     const multi = 4;
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, reso, reso);
 
     const hm = terrain.hm;
-    const vesi = this.vesiraja;
+    const water = this.waterLevel;
     const paths = hm.getPaths();
 
     // Pirretään käppyrät
     for (let j = 0; j < paths.length; j++) {
       const { height, path } = paths[j];
 
-      if (height > vesi) {
+      if (height > water) {
         // Ruskeat kokeuskäyrät
         ctx.strokeStyle = "#BC5E1E"; // PMS 471
         ctx.lineWidth = multi * 1.4; // 0.14mm
@@ -67,7 +67,7 @@ export default class Map {
         ctx.lineTo(multi * path[0].x, reso - multi * path[0].z);
 
         ctx.stroke();
-      } else if (height === vesi && path[0].x > 20) {
+      } else if (height === water && path[0].x > 20) {
         // Musta rantaviiva, älä piirrä tämän alapuolisisa käyriä.
         ctx.strokeStyle = "#222";
         ctx.lineWidth = multi * 1.8; // 0.18mm
@@ -95,7 +95,7 @@ export default class Map {
     ctx.stroke();
 
     // Piirä ratapainatus. Lähtö ja maali ovat samassa listassa.
-    const controls = rata.controls;
+    const controls = course.controls;
     const kulma120 = (2.0 * Math.PI) / 3.0;
     const kulma240 = (4.0 * Math.PI) / 3.0;
     const kulma360 = 2.0 * Math.PI;

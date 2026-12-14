@@ -1,4 +1,4 @@
-export default class HeighMap {
+export default class HeightMap {
   /**
    * @param {number} xs
    * @param {number} zs
@@ -108,7 +108,7 @@ export default class HeighMap {
   }
 
   /**
-   * @param {import("./HeighMap").default} hm
+   * @param {import("./HeightMap.js").default} hm
    */
   addHeightMap(hm) {
     const h1 = this.h;

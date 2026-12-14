@@ -24,7 +24,7 @@ export default class HeadLight {
     // Apu tähtäämiseen
     this.targetHelp = MeshBuilder.CreateSphere("help", { diameter: 1 }, scene);
     this.targetHelp.isVisible = false;
-    this.tagetTranlate = new Vector3(0, 0, 1);
+    this.targetOffset = new Vector3(0, 0, 1);
   }
 
   /**
@@ -35,7 +35,7 @@ export default class HeadLight {
     target.position.x = camera.position.x;
     target.position.y = camera.position.y;
     target.position.z = camera.position.z;
-    target.locallyTranslate(this.tagetTranlate);
+    target.locallyTranslate(this.targetOffset);
     target.rotation.x = Math.PI / 16;
     target.rotation.y = camera.rotation.y;
     target.rotation.x = camera.rotation.x;

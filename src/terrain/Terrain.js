@@ -1,16 +1,16 @@
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Vector3 } from "@babylonjs/core/Maths/math";
-import HeighMap from "./HeighMap";
+import HeightMap from "./HeightMap.js";
 
 class Terrain {
   constructor() {
-    const hm32 = new HeighMap(32, 32);
+    const hm32 = new HeightMap(32, 32);
     hm32.randomize();
     hm32.setEdge(0.5);
     hm32.smooth(5);
     hm32.multiply(15.0);
 
-    const hm128 = new HeighMap(128, 128);
+    const hm128 = new HeightMap(128, 128);
     hm128.randomize();
     hm128.setEdge(0.5);
     hm128.multiply(2.0);
@@ -18,7 +18,7 @@ class Terrain {
     hm128.smooth(5);
     hm128.multiply(3.0);
 
-    const hm256 = new HeighMap(256, 256);
+    const hm256 = new HeightMap(256, 256);
     hm256.randomize();
     hm256.setEdge(0.5);
     hm256.multiply(0.5);
@@ -26,7 +26,7 @@ class Terrain {
     hm256.smooth(5);
     hm256.multiply(1.0);
 
-    const hm = new HeighMap(1024, 1024);
+    const hm = new HeightMap(1024, 1024);
     hm.randomize();
     hm.setEdge(0.5);
     hm.multiply(0.4);

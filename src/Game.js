@@ -13,18 +13,18 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { CubeTexture } from "@babylonjs/core/Materials/Textures/cubeTexture";
 import { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture";
-import Terrain from "./Terrain";
-import FpsDisplay from "./FpsDisplay";
-import PositionDisplay from "./PositionDisplay";
-import LoadingDisplay from "./loadingDisplay";
-import ClockDisplay from "./ClockDisplay";
-import Rata from "./Rata";
-import Map from "./Map";
-import HeadLight from "./HeadLight";
+import Terrain from "./terrain/Terrain.js";
+import FpsDisplay from "./ui/FpsDisplay.js";
+import PositionDisplay from "./ui/PositionDisplay.js";
+import LoadingDisplay from "./ui/LoadingDisplay.js";
+import ClockDisplay from "./ui/ClockDisplay.js";
+import Course from "./orienteering/Course.js";
+import Map from "./orienteering/Map.js";
+import HeadLight from "./player/HeadLight.js";
 //import "@babylonjs/core/Debug/debugLayer";
 // import "@babylonjs/inspector";
 
-/** @typedef {import("@babylonjs/core").InstancedMesh & {skaalaus: number, drawDistance?: number}} GameInstance */
+/** @typedef {import("@babylonjs/core").InstancedMesh & {scaleFactor: number, drawDistance?: number}} GameInstance */
 /**
  * @typedef {object} ObjectConfig
  * @property {string} name
@@ -38,7 +38,7 @@ import HeadLight from "./HeadLight";
  * @property {(instance:GameInstance) => Vector3} [placer]
  * @property {(config:ObjectConfig) => void} adder
  */
-class App {
+class Game {
   constructor() {
     this.started = false;
     this.nextControl = 1;
@@ -58,15 +58,15 @@ class App {
     this.skybox = this.createSkyBox(scene);
 
     this.terrain = new Terrain();
-    this.vesiraja = 0; //Math.floor((this.terrain.hm.getY(0, 0) - 25) / 5) * 5;
-    this.rata = new Rata(this.terrain.hm, this.vesiraja);
+    this.waterLevel = 0; //Math.floor((this.terrain.hm.getY(0, 0) - 25) / 5) * 5;
+    this.course = new Course(this.terrain.hm, this.waterLevel);
 
     const ribbon = this.terrain.createRibbon(scene);
-    ribbon.material = this.createSammalMaterial(scene);
+    ribbon.material = this.createTerrainMaterial(scene);
     this.ribbon = ribbon;
     this.createObjects(scene);
     //this.kartta = this.createPaper(scene);
-    this.map = new Map(scene, this.terrain, this.rata);
+    this.map = new Map(scene, this.terrain, this.course);
 
     this.createWater(scene);
     this.camera = this.createCamera(canvas, this.scene);
@@ -104,7 +104,7 @@ class App {
 
     // Pidä kartta suunnistajan mukana
     this.scene.registerBeforeRender(() => {
-      this.map.move(this.camera, this.rata.controls[0], this.rata.controls[1]);
+      this.map.move(this.camera, this.course.controls[0], this.course.controls[1]);
     });
 
     // For waiting loading, and start
@@ -166,11 +166,11 @@ class App {
    * @param {import("@babylonjs/core").Scene} scene
    */
   createCamera(canvas, scene) {
-    const startti = this.rata.controls[0];
+    const startPosition = this.course.controls[0];
 
     const camera = new FreeCamera(
       "camera1",
-      new Vector3(startti.x, 500, startti.z),
+      new Vector3(startPosition.x, 500, startPosition.z),
       scene,
     );
     camera.setTarget(Vector3.Zero());
@@ -184,7 +184,7 @@ class App {
   /**
    * @param {import("@babylonjs/core").Scene} scene
    */
-  createSammalMaterial(scene) {
+  createTerrainMaterial(scene) {
     const stdMaterial = new StandardMaterial("material", scene);
     const terrainTexture = new Texture("./nurmi5.jpg", scene);
     const bumpTexture = new Texture("./nurmi7.jpg", scene);
@@ -203,8 +203,8 @@ class App {
   /**
    * @param {import("@babylonjs/core").Scene} scene
    */
-  createVesiMaterial(scene) {
-    const stdMaterial = new StandardMaterial("vesi", scene);
+  createWaterMaterial(scene) {
+    const stdMaterial = new StandardMaterial("water", scene);
     const bumpTexture = new Texture("./nurmi7.jpg", scene);
 
     bumpTexture.uScale = 16;
@@ -257,7 +257,7 @@ class App {
   /**
    * @param {GameInstance} obj
    */
-  place_randomly(obj) {
+  placeRandomly(obj) {
     // Rotate all items over Y-axis
     const angle = 2.0 * Math.PI * Math.random();
     obj.rotate(Axis.Y, angle, Space.WORLD);
@@ -291,7 +291,7 @@ class App {
         },
         count: 1600,
         drawDistance: 200.0,
-        placer: (obj) => this.place_randomly(obj),
+        placer: (obj) => this.placeRandomly(obj),
         adder: (obj) => this.placeRandomlyToLand(obj),
       },
       {
@@ -357,7 +357,7 @@ class App {
     );
     const sc = item.scale.min + (item.scale.max - item.scale.min) * Math.random();
     obj.scaling = obj.scaling.multiplyByFloats(sc, sc, sc);
-    obj.skaalaus = sc;
+    obj.scaleFactor = sc;
     return obj;
   }
 
@@ -365,7 +365,7 @@ class App {
    * @param {ObjectConfig} item
    */
   placeControls(item) {
-    const controls = this.rata.controls;
+    const controls = this.course.controls;
     console.log("controls", controls);
 
     for (let i = 0; i < controls.length; i++) {
@@ -390,15 +390,19 @@ class App {
       const obj = this.createMeshInstance(item, i);
 
       // valitse sijainti
-      const pos = item.placer ? item.placer(obj) : this.place_randomly(obj);
+      const pos = item.placer ? item.placer(obj) : this.placeRandomly(obj);
 
       // Siirrä jos tarpeen. Yleensä nostataa kohteen ylemmäksi maatasosta.
       obj.position = pos.add(
-        item.translate.multiplyByFloats(obj.skaalaus, obj.skaalaus, obj.skaalaus),
+        item.translate.multiplyByFloats(
+          obj.scaleFactor,
+          obj.scaleFactor,
+          obj.scaleFactor,
+        ),
       );
 
       // Aseta piirtoetäisyys.
-      obj.drawDistance = 2.0 * item.drawDistance * obj.skaalaus;
+      obj.drawDistance = 2.0 * item.drawDistance * obj.scaleFactor;
     }
   }
 
@@ -434,13 +438,13 @@ class App {
    * @param {import("@babylonjs/core").Scene} scene
    */
   createWater(scene) {
-    const vedenPinta = MeshBuilder.CreatePlane(
-      "vesi",
+    const waterSurface = MeshBuilder.CreatePlane(
+      "water",
       { size: 10000 }, // Älä käytä liian isoa arvoa, tai rantaviiva rupeaa nykimään. (jokin floatin tarkkuusraja, tms?).
       scene,
     );
-    vedenPinta.rotation.x = Math.PI / 2;
-    vedenPinta.position.y = 0; // this.vesiraja + 20;
+    waterSurface.rotation.x = Math.PI / 2;
+    waterSurface.position.y = 0; // this.waterLevel + 20;
 
     const water = new StandardMaterial("mirrorMat", scene);
     water.backFaceCulling = true;
@@ -453,7 +457,7 @@ class App {
 
     mirror.adaptiveBlurKernel = 32;
     water.reflectionTexture = mirror;
-    vedenPinta.material = water;
+    waterSurface.material = water;
   }
 
   start() {
@@ -463,4 +467,4 @@ class App {
   }
 }
 
-export default App;
+export default Game;
