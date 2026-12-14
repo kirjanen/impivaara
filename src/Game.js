@@ -1,19 +1,17 @@
+import createSkyBox from "./environment/Sky.js";
+import createWater from "./environment/Water.js";
+import createTerrainMaterial from "./terrain/TerrainMaterial.js";
 import { config } from "./config.js";
 import "@babylonjs/core/Loading/Plugins/babylonFileLoader";
 import "@babylonjs/core/Meshes/instancedMesh";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Scene } from "@babylonjs/core/scene";
-import { Vector3, Color3, Axis, Space, Plane } from "@babylonjs/core/Maths/math";
+import { Vector3, Axis, Space } from "@babylonjs/core/Maths/math";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { FxaaPostProcess } from "@babylonjs/core/PostProcesses/fxaaPostProcess";
 import { AdvancedDynamicTexture } from "@babylonjs/gui/2D";
-import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { Texture } from "@babylonjs/core/Materials/Textures/texture";
-import { CubeTexture } from "@babylonjs/core/Materials/Textures/cubeTexture";
-import { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture";
 import Terrain from "./terrain/Terrain.js";
 import FpsDisplay from "./ui/FpsDisplay.js";
 import PositionDisplay from "./ui/PositionDisplay.js";
@@ -56,20 +54,20 @@ class Game {
     this.engine = new Engine(canvas);
     const scene = (this.scene = new Scene(this.engine));
     this.headLight = new HeadLight(scene); // this.createHeadLight(scene);
-    this.skybox = this.createSkyBox(scene);
+    this.skybox = createSkyBox(scene);
 
     this.terrain = new Terrain();
     this.waterLevel = config.terrain.waterLevel; //Math.floor((this.terrain.hm.getY(0, 0) - 25) / 5) * 5;
     this.course = new Course(this.terrain.hm, this.waterLevel);
 
     const ribbon = this.terrain.createRibbon(scene);
-    ribbon.material = this.createTerrainMaterial(scene);
+    ribbon.material = createTerrainMaterial(scene);
     this.ribbon = ribbon;
     this.createObjects(scene);
     //this.kartta = this.createPaper(scene);
     this.map = new Map(scene, this.terrain, this.course);
 
-    this.createWater(scene);
+    createWater(scene, this.skybox, this.ribbon);
     this.camera = this.createCamera(canvas, this.scene);
     this.camera.speed = config.player.speed;
     this.lastCameraY = 0.0;
@@ -180,70 +178,6 @@ class Game {
     console.log("minZ:", camera.minZ);
     camera.minZ = 0.5;
     return camera;
-  }
-
-  /**
-   * @param {import("@babylonjs/core").Scene} scene
-   */
-  createTerrainMaterial(scene) {
-    const stdMaterial = new StandardMaterial("material", scene);
-    const terrainTexture = new Texture("./nurmi5.jpg", scene);
-    const bumpTexture = new Texture("./nurmi7.jpg", scene);
-
-    terrainTexture.uScale = 512;
-    terrainTexture.vScale = 512;
-    bumpTexture.uScale = 128;
-    bumpTexture.vScale = 128;
-    stdMaterial.ambientTexture = terrainTexture;
-    stdMaterial.diffuseTexture = terrainTexture;
-    stdMaterial.specularColor = new Color3(0, 0, 0);
-    stdMaterial.bumpTexture = bumpTexture;
-    return stdMaterial;
-  }
-
-  /**
-   * @param {import("@babylonjs/core").Scene} scene
-   */
-  createWaterMaterial(scene) {
-    const stdMaterial = new StandardMaterial("water", scene);
-    const bumpTexture = new Texture("./nurmi7.jpg", scene);
-
-    bumpTexture.uScale = 16;
-    bumpTexture.vScale = 16;
-    stdMaterial.diffuseColor = new Color3(0.0, 0.0, 0.1);
-    stdMaterial.specularColor = new Color3(0.5, 0.6, 0.87);
-    stdMaterial.emissiveColor = new Color3(0.0, 0.0, 0.1);
-    stdMaterial.ambientColor = new Color3(1.0, 0.0, 0.0);
-    stdMaterial.specularColor = new Color3(1.0, 1.0, 0.0);
-    //stdMaterial.bumpTexture = bumpTexture;
-
-    return stdMaterial;
-  }
-
-  /**
-   * @param {import("@babylonjs/core").Scene} scene
-   */
-  createSkyBox(scene) {
-    const skybox = MeshBuilder.CreateBox("skyBox", { size: 10000.0 }, scene);
-    const skyMaterial = new StandardMaterial("skyBox", scene);
-    skyMaterial.backFaceCulling = false;
-    skyMaterial.disableLighting = true;
-    skybox.material = skyMaterial;
-    skybox.infiniteDistance = true;
-    skyMaterial.disableLighting = true;
-    skyMaterial.reflectionTexture = new CubeTexture("pimee", scene, [
-      "_px.jpg",
-      "_py.jpg",
-      "_pz.jpg",
-      "_nx.jpg",
-      "_py.jpg",
-      "_nz.jpg",
-    ]);
-    skyMaterial.reflectionTexture.coordinatesMode = Texture.SKYBOX_MODE;
-
-    skybox.infiniteDistance = true;
-
-    return skybox;
   }
 
   /**
@@ -433,32 +367,6 @@ class Game {
         item.ready = true;
       });
     }
-  }
-
-  /**
-   * @param {import("@babylonjs/core").Scene} scene
-   */
-  createWater(scene) {
-    const waterSurface = MeshBuilder.CreatePlane(
-      "water",
-      { size: 10000 }, // Älä käytä liian isoa arvoa, tai rantaviiva rupeaa nykimään. (jokin floatin tarkkuusraja, tms?).
-      scene,
-    );
-    waterSurface.rotation.x = Math.PI / 2;
-    waterSurface.position.y = config.terrain.waterLevel; // this.waterLevel + 20;
-
-    const water = new StandardMaterial("mirrorMat", scene);
-    water.backFaceCulling = true;
-    water.diffuseColor = new Color3(0.1, 0.1, 0.25);
-    water.emissiveColor = new Color3(0.0, 0.0, 0.05);
-    const mirror = new MirrorTexture("mirrorText", { ratio: 1.0 }, scene, true);
-    mirror.mirrorPlane = new Plane(0, -1, 0, config.terrain.waterLevel + 1);
-    mirror.renderList = [this.skybox, this.ribbon];
-    mirror.level = 0.3;
-
-    mirror.adaptiveBlurKernel = 32;
-    water.reflectionTexture = mirror;
-    waterSurface.material = water;
   }
 
   start() {
