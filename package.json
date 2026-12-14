@@ -4,27 +4,25 @@
   "description": "",
   "private": true,
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "webpack",
-    "watch": "webpack --watch",
-    "start": "webpack-dev-server --open"
+    "dev": "vite",
+    "start": "vite --open",
+    "build": "vite build",
+    "watch": "vite build --watch",
+    "preview": "vite preview"
   },
   "keywords": [],
   "author": "",
   "license": "GNU GPL",
   "devDependencies": {
-    "@babylonjs/loaders": "^4.0.3",
-    "webpack": "^4.41.6",
-    "webpack-bundle-analyzer": "^3.6.0",
-    "webpack-cli": "^3.3.11",
-    "webpack-dev-server": "^3.10.3"
+    "vite": "^8.4.3"
   },
   "dependencies": {
-    "@babylonjs/core": "^4.0.3",
-    "@babylonjs/gui": "^4.0.3",
-    "@babylonjs/inspector": "^4.0.3",
-    "@babylonjs/materials": "^4.0.3",
-    "@babylonjs/procedural-textures": "^4.0.3"
+    "@babylonjs/core": "4.0.3",
+    "@babylonjs/gui": "4.0.3",
+    "@babylonjs/inspector": "4.0.3",
+    "@babylonjs/loaders": "4.0.3",
+    "@babylonjs/materials": "4.0.3",
+    "@babylonjs/procedural-textures": "4.0.3"
   },
   "sideEffects": false
 }
