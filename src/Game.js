@@ -1,3 +1,4 @@
+import Player from "./player/Player.js";
 import { loadForest } from "./environment/Forest.js";
 import { loadRocks } from "./environment/Rocks.js";
 import { loadControls } from "./orienteering/ControlPoint.js";
@@ -8,8 +9,6 @@ import { config } from "./config.js";
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math";
 import { Engine } from "@babylonjs/core/Engines/engine";
-import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
-import { FxaaPostProcess } from "@babylonjs/core/PostProcesses/fxaaPostProcess";
 import { AdvancedDynamicTexture } from "@babylonjs/gui/2D";
 import Terrain from "./terrain/Terrain.js";
 import FpsDisplay from "./ui/FpsDisplay.js";
@@ -18,7 +17,6 @@ import LoadingDisplay from "./ui/LoadingDisplay.js";
 import ClockDisplay from "./ui/ClockDisplay.js";
 import Course from "./orienteering/Course.js";
 import Map from "./orienteering/Map.js";
-import HeadLight from "./player/HeadLight.js";
 //import "@babylonjs/core/Debug/debugLayer";
 // import "@babylonjs/inspector";
 
@@ -39,7 +37,6 @@ class Game {
     this.instances = [];
     this.engine = new Engine(canvas);
     const scene = (this.scene = new Scene(this.engine));
-    this.headLight = new HeadLight(scene); // this.createHeadLight(scene);
     this.skybox = createSkyBox(scene);
 
     this.terrain = new Terrain();
@@ -54,14 +51,7 @@ class Game {
     this.map = new Map(scene, this.terrain, this.course);
 
     createWater(scene, this.skybox, this.ribbon);
-    this.camera = this.createCamera(canvas, this.scene);
-    this.camera.speed = config.player.speed;
-    this.lastCameraY = 0.0;
-    // this.scene.debugLayer.show();
-
-    // Reunanpehmennys päälle
-    new FxaaPostProcess("fxaa", 1.0, this.camera);
-
+    this.player = new Player(canvas, scene, this.terrain, this.course.controls[0]);
     // Näytöt
     const advancedTexture = AdvancedDynamicTexture.CreateFullscreenUI("myUI");
     advancedTexture.addControl(this.fpsDisplay.getControl());
@@ -69,18 +59,14 @@ class Game {
     advancedTexture.addControl(this.loadingDisplay.getControl());
     advancedTexture.addControl(this.clockDisplay.getControl());
 
-    this.scene.registerBeforeRender(() => (this.camera.position.y = this.cameraY()));
+    this.scene.registerBeforeRender(() => this.player.update());
     this.scene.registerBeforeRender(() => this.fpsDisplay.updateFps(this.engine));
     this.scene.registerBeforeRender(() => {
       this.posDisplay.updatePos(
-        this.camera.position.x,
-        this.camera.position.y,
-        this.camera.position.z,
+        this.player.camera.position.x,
+        this.player.camera.position.y,
+        this.player.camera.position.z,
       );
-
-      // Käännä otsavalo aina kameran suuntaan,
-      // koska kamera (silmät) on samassa päässä kuin otsalamppu.
-      this.headLight.move(this.camera);
     });
 
     this.scene.registerBeforeRender(() => {
@@ -89,7 +75,7 @@ class Game {
 
     // Pidä kartta suunnistajan mukana
     this.scene.registerBeforeRender(() => {
-      this.map.move(this.camera, this.course.controls[0], this.course.controls[1]);
+      this.map.move(this.player.camera, this.course.controls[0], this.course.controls[1]);
     });
 
     // For waiting loading, and start
@@ -133,38 +119,9 @@ class Game {
   limitDistances() {
     for (const { mesh, distance } of this.instances)
       mesh.isVisible =
-        Vector3.DistanceSquared(mesh.position, this.camera.position) <
+        Vector3.DistanceSquared(mesh.position, this.player.camera.position) <
         distance * distance;
   }
-  cameraY() {
-    const py = this.lastCameraY;
-    const cy = this.terrain.getY(this.camera.position.x, this.camera.position.z);
-    const d = cy - py;
-    const y = py + d / 4.0;
-    this.lastCameraY = y;
-    return config.player.eyeHeight + y;
-  }
-
-  /**
-   * @param {HTMLCanvasElement} canvas
-   * @param {import("@babylonjs/core").Scene} scene
-   */
-  createCamera(canvas, scene) {
-    const startPosition = this.course.controls[0];
-
-    const camera = new FreeCamera(
-      "camera1",
-      new Vector3(startPosition.x, 500, startPosition.z),
-      scene,
-    );
-    camera.setTarget(Vector3.Zero());
-    camera.attachControl(canvas, true);
-
-    console.log("minZ:", camera.minZ);
-    camera.minZ = 0.5;
-    return camera;
-  }
-
   start() {
     void this.loadEnvironment();
     this.engine.runRenderLoop(() => {
