@@ -1,9 +1,5 @@
-import "@babylonjs/loaders/OBJ";
-import "@babylonjs/loaders/STL";
-import "@babylonjs/loaders/glTF";
-import "@babylonjs/loaders/glTF";
 import "@babylonjs/core/Loading/Plugins/babylonFileLoader";
-import "@babylonjs/core/Meshes/meshBuilder";
+import "@babylonjs/core/Meshes/instancedMesh";
 import { Scene } from "@babylonjs/core/scene";
 import {
   Vector3,
