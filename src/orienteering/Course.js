@@ -39,8 +39,6 @@ export default class Course {
    * @param {number} z2
    */
   findControlPoint(hm, waterLevel, x1, z1, x2, z2) {
-    console.log(x1, z1, x2, z2);
-
     let c = 0;
     while (true) {
       const x = Math.floor((x2 - x1) * Math.random() + x1);
@@ -48,7 +46,6 @@ export default class Course {
       if (hm.get(x, z) > waterLevel + config.terrain.minLandHeight) return { x, z };
       c++;
       if (c > 100) {
-        console.log("limit");
         return { x: x1, z: z1 };
       }
     }

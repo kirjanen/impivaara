@@ -1,3 +1,4 @@
+import { config } from "../src/config.js";
 import { test, expect } from "@playwright/test";
 
 import { createServer } from "vite";
@@ -38,7 +39,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
         const game = window.__impivaara;
         return (
           game?.race.state === "countdown" &&
-          game.loadingDisplay.getControl().text === "Ready..."
+          game.ui.loadingDisplay.getControl().text === "Ready..."
         );
       },
       null,
@@ -48,38 +49,41 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       () => {
         const game = window.__impivaara;
         return (
-          game.race.state === "running" && game.loadingDisplay.getControl().text === "GO!"
+          game.race.state === "running" &&
+          game.ui.loadingDisplay.getControl().text === "GO!"
         );
       },
       null,
       { timeout: 10000 },
     );
     const clock = await page.evaluate(
-      () => window.__impivaara.clockDisplay.getControl().text,
+      () => window.__impivaara.ui.clockDisplay.getControl().text,
     );
     expect(clock).toMatch(/^\d{2}:\d{2}\.\d{2}$/);
     await page.waitForFunction(
       (first) => {
         const game = window.__impivaara;
         return (
-          game.clockDisplay.getControl().text > first &&
-          game.loadingDisplay.getControl().text === "" &&
+          game.ui.clockDisplay.getControl().text > first &&
+          game.ui.loadingDisplay.getControl().text === "" &&
           game.scene.isReady()
         );
       },
       clock,
       { timeout: 10000 },
     );
-    const state = await page.evaluate(() => {
+    const state = await page.evaluate((forest) => {
       const game = window.__impivaara;
       return {
         webgl: game.engine.webGLVersion >= 1,
         terrain: game.ribbon.getTotalVertices() > 0,
         map: game.map.mesh.material.diffuseTexture.isReady(),
         course: game.course.controls.length > 1,
-        models: game.instances.length === 3900 + game.course.controls.length,
+        models:
+          game.instances.length ===
+          forest.pines + forest.spruces + forest.rocks + game.course.controls.length,
       };
-    });
+    }, config.forest);
     expect(state).toEqual({
       webgl: true,
       terrain: true,
@@ -99,4 +103,21 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
   } finally {
     expect.soft(errors, "Browser and resource errors").toEqual([]);
   }
+});
+
+test("Missing flag model reports a loading error instead of starting", async ({
+  page,
+}) => {
+  await page.route("**/mesh/lippu2.babylon", (route) =>
+    route.fulfill({ status: 404, body: "Missing model" }),
+  );
+  await page.goto("/");
+  await page.waitForFunction(() => window.__impivaara?.race.state === "error", null, {
+    timeout: 35000,
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__impivaara.ui.loadingDisplay.getControl().text),
+    )
+    .toContain("lippu2.babylon");
 });

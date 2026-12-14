@@ -234,7 +234,6 @@ export default class HeightMap {
                   }
 
                   if (next == -1) {
-                    console.log("Next = -1");
                     break;
                   }
 
@@ -247,7 +246,6 @@ export default class HeightMap {
                 } while (xx != x || zz != z);
 
                 if (path.length >= 4) {
-                  // console.log("Path", path);
                   paths.push({ height, path });
                 }
               }
@@ -257,7 +255,6 @@ export default class HeightMap {
       }
       height -= 5;
     } while (height > min + 5);
-    //} while (paths.length < 4000);
 
     return this.smoothPaths(paths);
   }

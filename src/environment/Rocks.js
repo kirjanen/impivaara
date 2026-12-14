@@ -1,4 +1,4 @@
-import { scatter } from "./Forest.js";
+import { scatter } from "./scatter.js";
 import { config } from "../config.js";
 /**
  * @param {import("@babylonjs/core").Scene} scene
