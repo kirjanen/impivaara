@@ -11,12 +11,14 @@ export default class LoadingDisplay {
     this.text = text;
   }
 
+  /**
+   * @param {string} text
+   */
   setText(text) {
-    return this.text.text = text;
+    return (this.text.text = text);
   }
 
   getControl() {
     return this.text;
   }
-
 }

@@ -5,6 +5,11 @@ import { Color3, Vector3 } from "@babylonjs/core/Maths/math";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 
 export default class Map {
+  /**
+   * @param {import("@babylonjs/core").Scene} scene
+   * @param {import("./Terrain").default} terrain
+   * @param {import("./Rata").default} rata
+   */
   constructor(scene, terrain, rata) {
     const reso = 4096;
     const texture = new DynamicTexture("paperiTexture", reso, scene);
@@ -19,8 +24,8 @@ export default class Map {
 
     const karttaMesh = MeshBuilder.CreatePlane(
       "plane",
-      { height: this.paperSize, width: this.paperSize},
-      scene
+      { height: this.paperSize, width: this.paperSize },
+      scene,
     );
     karttaMesh.position.y = 100.0;
     karttaMesh.material = paperMaterial;
@@ -31,6 +36,12 @@ export default class Map {
     this.mesh = karttaMesh;
   }
 
+  /**
+   * @param {import("@babylonjs/core").ICanvasRenderingContext} ctx
+   * @param {number} reso
+   * @param {import("./Terrain").default} terrain
+   * @param {import("./Rata").default} rata
+   */
   draw(ctx, reso, terrain, rata) {
     const multi = 4;
     ctx.fillStyle = "white";
@@ -103,19 +114,19 @@ export default class Map {
         ctx.beginPath();
         ctx.moveTo(
           multi * (x + 35 * Math.cos(kulma120)),
-          reso - multi * (z + 35 * Math.sin(kulma120))
+          reso - multi * (z + 35 * Math.sin(kulma120)),
         );
         ctx.lineTo(
           multi * (x + 35 * Math.cos(kulma240)),
-          reso - multi * (z + 35 * Math.sin(kulma240))
+          reso - multi * (z + 35 * Math.sin(kulma240)),
         );
         ctx.lineTo(
           multi * (x + 35 * Math.cos(kulma360)),
-          reso - multi * (z + 35 * Math.sin(kulma360))
+          reso - multi * (z + 35 * Math.sin(kulma360)),
         );
         ctx.lineTo(
           multi * (x + 35 * Math.cos(kulma120)),
-          reso - multi * (z + 35 * Math.sin(kulma120))
+          reso - multi * (z + 35 * Math.sin(kulma120)),
         );
         ctx.closePath();
         ctx.stroke();
@@ -127,7 +138,7 @@ export default class Map {
           reso - multi * z,
           multi * 20.0, // 4.0mm
           0,
-          kulma360
+          kulma360,
         );
         ctx.stroke();
         ctx.beginPath();
@@ -136,7 +147,7 @@ export default class Map {
           reso - multi * z,
           multi * 30.0, // 6.0mm
           0,
-          kulma360
+          kulma360,
         );
         ctx.stroke();
       } else {
@@ -146,7 +157,7 @@ export default class Map {
           reso - multi * z,
           multi * 25.0, // 5.0mm
           0,
-          kulma360
+          kulma360,
         );
         ctx.stroke();
 
@@ -178,20 +189,21 @@ export default class Map {
     ctx.globalAlpha = 1.0;
   }
 
-
-
-  
   // Pidä kartta kameran alla ja hieman edessä.
   // Tätä kutsutaan usein, pidä nopeana.
+  /**
+   * @param {import("@babylonjs/core").FreeCamera} camera
+   * @param {{x:number,z:number}} control1
+   * @param {{x:number,z:number}} control2
+   */
   move(camera, control1, control2) {
-
     // Rastivälin keskipiste maastossa
-    const mx = (control1.x + control2.x)/2;  
-    const mz = (control1.z + control2.z)/2;
+    const mx = (control1.x + control2.x) / 2;
+    const mz = (control1.z + control2.z) / 2;
 
     // Rastivälin keskipiste kartalla
-    const kx = this.paperSize/2 - this.paperSize * mx / 1024;
-    const kz = this.paperSize/2 - this.paperSize * mz / 1024;
+    const kx = this.paperSize / 2 - (this.paperSize * mx) / 1024;
+    const kz = this.paperSize / 2 - (this.paperSize * mz) / 1024;
 
     this.mesh.position.x = camera.position.x + kx;
     this.mesh.position.y = camera.position.y;

@@ -15,7 +15,12 @@ export default class PositionDisplay {
     return this.text;
   }
 
-  updatePos(x,y,z) {
-    this.text.text = `X=${Math.floor(x)}  Y=${Math.floor(y)}  Z=${Math.floor(z)}`
+  /**
+   * @param {number} x
+   * @param {number} y
+   * @param {number} z
+   */
+  updatePos(x, y, z) {
+    this.text.text = `X=${Math.floor(x)}  Y=${Math.floor(y)}  Z=${Math.floor(z)}`;
   }
 }

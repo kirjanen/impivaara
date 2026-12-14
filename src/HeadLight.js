@@ -3,7 +3,9 @@ import { Vector3, Color3 } from "@babylonjs/core/Maths/math";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 
 export default class HeadLight {
-
+  /**
+   * @param {import("@babylonjs/core").Scene} scene
+   */
   constructor(scene) {
     const light = new SpotLight(
       "spotLight",
@@ -11,20 +13,23 @@ export default class HeadLight {
       new Vector3(1, 0, 1),
       Math.PI / 3,
       28.0,
-      scene
+      scene,
     );
     light.shadowEnabled = false;
     light.range = 80.0;
     light.diffuse = new Color3(5, 5, 5);
     light.intensity = 0.8;
     this.light = light;
-   
+
     // Apu tähtäämiseen
     this.targetHelp = MeshBuilder.CreateSphere("help", { diameter: 1 }, scene);
     this.targetHelp.isVisible = false;
     this.tagetTranlate = new Vector3(0, 0, 1);
   }
 
+  /**
+   * @param {import("@babylonjs/core").FreeCamera} camera
+   */
   move(camera) {
     const target = this.targetHelp;
     target.position.x = camera.position.x;

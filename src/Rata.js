@@ -1,4 +1,8 @@
 export default class Rata {
+  /**
+   * @param {import("./HeighMap").default} heightMap
+   * @param {number} vesiraja
+   */
   constructor(heightMap, vesiraja) {
     const hm = heightMap;
     const xs = hm.getXsize();
@@ -20,23 +24,31 @@ export default class Rata {
     controls[2] = this.findControlPoint(hm, vesiraja, x1, z5, x2, z6);
     controls[3] = this.findControlPoint(hm, vesiraja, x3, z5, x4, z6);
     controls[4] = this.findControlPoint(hm, vesiraja, x3, z3, x4, z4);
-    controls[5] = this.findControlPoint(hm, vesiraja, x3, z1, x4, z2);    
+    controls[5] = this.findControlPoint(hm, vesiraja, x3, z1, x4, z2);
 
     this.controls = controls;
   }
 
+  /**
+   * @param {import("./HeighMap").default} hm
+   * @param {number} vesiraja
+   * @param {number} x1
+   * @param {number} z1
+   * @param {number} x2
+   * @param {number} z2
+   */
   findControlPoint(hm, vesiraja, x1, z1, x2, z2) {
-    console.log(x1,z1,x2,z2);
-    
+    console.log(x1, z1, x2, z2);
+
     let c = 0;
     while (true) {
       const x = Math.floor((x2 - x1) * Math.random() + x1);
-      const z =  Math.floor((z2 - z1) * Math.random() + z1);
+      const z = Math.floor((z2 - z1) * Math.random() + z1);
       if (hm.get(x, z) > vesiraja + 5.0) return { x, z };
       c++;
-      if(c > 100) {
+      if (c > 100) {
         console.log("limit");
-        return {x:x1, z:z1};
+        return { x: x1, z: z1 };
       }
     }
   }

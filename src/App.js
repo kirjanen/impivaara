@@ -1,18 +1,13 @@
 import "@babylonjs/core/Loading/Plugins/babylonFileLoader";
 import "@babylonjs/core/Meshes/instancedMesh";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Scene } from "@babylonjs/core/scene";
-import {
-  Vector3,
-  Color3,
-  Axis,
-  Space,
-  Plane
-} from "@babylonjs/core/Maths/math";
+import { Vector3, Color3, Axis, Space, Plane } from "@babylonjs/core/Maths/math";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { FxaaPostProcess } from "@babylonjs/core/PostProcesses/fxaaPostProcess";
-import { AdvancedDynamicTexture, Control } from "@babylonjs/gui/2D";
+import { AdvancedDynamicTexture } from "@babylonjs/gui/2D";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -29,6 +24,20 @@ import HeadLight from "./HeadLight";
 //import "@babylonjs/core/Debug/debugLayer";
 // import "@babylonjs/inspector";
 
+/** @typedef {import("@babylonjs/core").InstancedMesh & {skaalaus: number, drawDistance?: number}} GameInstance */
+/**
+ * @typedef {object} ObjectConfig
+ * @property {string} name
+ * @property {{dir:string, file:string, name:string, obj?:import("@babylonjs/core").Mesh}} mesh
+ * @property {Vector3} translate
+ * @property {{min:number, max:number}} scale
+ * @property {number} [count]
+ * @property {number} drawDistance
+ * @property {boolean} [doubleSide]
+ * @property {boolean} [ready]
+ * @property {(instance:GameInstance) => Vector3} [placer]
+ * @property {(config:ObjectConfig) => void} adder
+ */
 class App {
   constructor() {
     this.started = false;
@@ -37,19 +46,36 @@ class App {
     this.posDisplay = new PositionDisplay();
     this.loadingDisplay = new LoadingDisplay();
     this.clockDisplay = new ClockDisplay();
-    
 
     const canvas = document.getElementById("renderCanvas");
-    this.meshes = [];
+    if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Missing #renderCanvas");
+    this.ready = false;
+    this.startTime = 0;
+    this.conf = this.getObjectConf();
     this.engine = new Engine(canvas);
-    this.scene = this.createScene(this.engine);
+    const scene = (this.scene = new Scene(this.engine));
+    this.headLight = new HeadLight(scene); // this.createHeadLight(scene);
+    this.skybox = this.createSkyBox(scene);
+
+    this.terrain = new Terrain();
+    this.vesiraja = 0; //Math.floor((this.terrain.hm.getY(0, 0) - 25) / 5) * 5;
+    this.rata = new Rata(this.terrain.hm, this.vesiraja);
+
+    const ribbon = this.terrain.createRibbon(scene);
+    ribbon.material = this.createSammalMaterial(scene);
+    this.ribbon = ribbon;
+    this.createObjects(scene);
+    //this.kartta = this.createPaper(scene);
+    this.map = new Map(scene, this.terrain, this.rata);
+
+    this.createWater(scene);
     this.camera = this.createCamera(canvas, this.scene);
     this.camera.speed = 0.3;
     this.lastCameraY = 0.0;
     // this.scene.debugLayer.show();
 
     // Reunanpehmennys päälle
-    var postProcess = new FxaaPostProcess("fxaa", 1.0, this.camera);
+    new FxaaPostProcess("fxaa", 1.0, this.camera);
 
     // Näytöt
     const advancedTexture = AdvancedDynamicTexture.CreateFullscreenUI("myUI");
@@ -58,17 +84,13 @@ class App {
     advancedTexture.addControl(this.loadingDisplay.getControl());
     advancedTexture.addControl(this.clockDisplay.getControl());
 
-    this.scene.registerBeforeRender(
-      () => (this.camera.position.y = this.cameraY())
-    );
-    this.scene.registerBeforeRender(() =>
-      this.fpsDisplay.updateFps(this.engine)
-    );
+    this.scene.registerBeforeRender(() => (this.camera.position.y = this.cameraY()));
+    this.scene.registerBeforeRender(() => this.fpsDisplay.updateFps(this.engine));
     this.scene.registerBeforeRender(() => {
       this.posDisplay.updatePos(
         this.camera.position.x,
         this.camera.position.y,
-        this.camera.position.z
+        this.camera.position.z,
       );
 
       // Käännä otsavalo aina kameran suuntaan,
@@ -95,31 +117,27 @@ class App {
           if (cfg[i].ready) count++;
         }
         this.ready = count == n;
-        if (this.ready) {          
+        if (this.ready) {
           this.startTime = Date.now() + 5000;
           console.log("this.startTime", this.startTime);
         }
         if (this.ready) this.loadingDisplay.setText("");
       } else if (this.ready) {
-        const time = Date.now();        
-        if (this.startTime >time)
-          this.loadingDisplay.setText("Ready...");          
-        else if(this.startTime + 1000 > time) {
-          this.loadingDisplay.setText("GO!");          
+        const time = Date.now();
+        if (this.startTime > time) this.loadingDisplay.setText("Ready...");
+        else if (this.startTime + 1000 > time) {
+          this.loadingDisplay.setText("GO!");
           this.started = true;
-        }          
-        else 
-          this.loadingDisplay.setText("");          
+        } else this.loadingDisplay.setText("");
       }
     });
 
     // For showing time
     this.scene.registerBeforeRender(() => {
       if (this.started) {
-        this.clockDisplay.updateTime( Date.now() - this.startTime );             
+        this.clockDisplay.updateTime(Date.now() - this.startTime);
       }
     });
-
   }
 
   limitDistances() {
@@ -127,8 +145,8 @@ class App {
     const meshes = this.scene.meshes;
     const n = meshes.length;
     for (let i = 0; i < n; i++) {
-      let m = meshes[i];
-      if (m.drawDistance) {
+      const m = meshes[i];
+      if ("drawDistance" in m && typeof m.drawDistance === "number") {
         m.isVisible = Vector3.Distance(m.position, pos) < m.drawDistance;
       }
     }
@@ -136,23 +154,24 @@ class App {
 
   cameraY() {
     const py = this.lastCameraY;
-    const cy = this.terrain.getY(
-      this.camera.position.x,
-      this.camera.position.z
-    );
+    const cy = this.terrain.getY(this.camera.position.x, this.camera.position.z);
     const d = cy - py;
     const y = py + d / 4.0;
     this.lastCameraY = y;
     return 2.0 + y;
   }
 
+  /**
+   * @param {HTMLCanvasElement} canvas
+   * @param {import("@babylonjs/core").Scene} scene
+   */
   createCamera(canvas, scene) {
     const startti = this.rata.controls[0];
 
     const camera = new FreeCamera(
       "camera1",
       new Vector3(startti.x, 500, startti.z),
-      scene
+      scene,
     );
     camera.setTarget(Vector3.Zero());
     camera.attachControl(canvas, true);
@@ -162,6 +181,9 @@ class App {
     return camera;
   }
 
+  /**
+   * @param {import("@babylonjs/core").Scene} scene
+   */
   createSammalMaterial(scene) {
     const stdMaterial = new StandardMaterial("material", scene);
     const terrainTexture = new Texture("./nurmi5.jpg", scene);
@@ -178,6 +200,9 @@ class App {
     return stdMaterial;
   }
 
+  /**
+   * @param {import("@babylonjs/core").Scene} scene
+   */
   createVesiMaterial(scene) {
     const stdMaterial = new StandardMaterial("vesi", scene);
     const bumpTexture = new Texture("./nurmi7.jpg", scene);
@@ -194,6 +219,9 @@ class App {
     return stdMaterial;
   }
 
+  /**
+   * @param {import("@babylonjs/core").Scene} scene
+   */
   createSkyBox(scene) {
     const skybox = MeshBuilder.CreateBox("skyBox", { size: 10000.0 }, scene);
     const skyMaterial = new StandardMaterial("skyBox", scene);
@@ -208,7 +236,7 @@ class App {
       "_pz.jpg",
       "_nx.jpg",
       "_py.jpg",
-      "_nz.jpg"
+      "_nz.jpg",
     ]);
     skyMaterial.reflectionTexture.coordinatesMode = Texture.SKYBOX_MODE;
 
@@ -217,109 +245,125 @@ class App {
     return skybox;
   }
 
-  isGoodPlace(x, y, z) {
+  /**
+   * @param {number} y
+   */
+  isGoodPlace(y) {
     // Älä pistä rantaan tai veteen.
     if (y <= 5.0) return false;
     return true;
   }
 
+  /**
+   * @param {GameInstance} obj
+   */
   place_randomly(obj) {
     // Rotate all items over Y-axis
     const angle = 2.0 * Math.PI * Math.random();
     obj.rotate(Axis.Y, angle, Space.WORLD);
-    let x = 0;
-    let y = 0;
-    let z = 0;
+    let x;
+    let y;
+    let z;
     // Generate locations
     do {
       x = 1024 * Math.random();
       z = 1024 * Math.random();
       y = this.terrain.getY(x, z);
-    } while (!this.isGoodPlace(x, y, z));
+    } while (!this.isGoodPlace(y));
     const pos = new Vector3(x, y, z);
     return pos;
   }
 
-  getObjectConf(scene) {
+  getObjectConf() {
+    /** @type {ObjectConfig[]} */
     const objects = [
       {
         name: "manty",
         mesh: {
           dir: "mesh/",
           file: "meshs.babylon",
-          name: "Tree"
+          name: "Tree",
         },
         translate: new Vector3(0.0, 6.5, 0.0),
         scale: {
           min: 0.3,
-          max: 2.0
+          max: 2.0,
         },
         count: 1600,
         drawDistance: 200.0,
-        placer: obj => this.place_randomly(obj),
-        adder: obj => this.placeRandomlyToLand(obj)
+        placer: (obj) => this.place_randomly(obj),
+        adder: (obj) => this.placeRandomlyToLand(obj),
       },
       {
         name: "kuusi",
         mesh: {
           dir: "mesh/",
           file: "meshs.babylon",
-          name: "Cube.000"
+          name: "Cube.000",
         },
         translate: new Vector3(0.0, 4.5, 0.0),
         scale: {
           min: 0.3,
-          max: 2.0
+          max: 2.0,
         },
         count: 2000,
         drawDistance: 150.0,
-        adder: obj => this.placeRandomlyToLand(obj)
+        adder: (obj) => this.placeRandomlyToLand(obj),
       },
       {
         name: "kivi",
         mesh: {
           dir: "mesh/",
           file: "meshs.babylon",
-          name: "Icosphere"
+          name: "Icosphere",
         },
         translate: new Vector3(0.0, 0.5, 0.0),
         scale: {
           min: 0.3,
-          max: 2.0
+          max: 2.0,
         },
         count: 300,
         drawDistance: 100.0,
-        adder: obj => this.placeRandomlyToLand(obj)
+        adder: (obj) => this.placeRandomlyToLand(obj),
       },
       {
         name: "lippu",
         mesh: {
           dir: "mesh/",
           file: "lippu2.babylon",
-          name: "Cylinder"
+          name: "Cylinder",
         },
         translate: new Vector3(0.0, 0.7, 0.0),
         scale: {
           min: 0.3,
-          max: 0.3
+          max: 0.3,
         },
         drawDistance: 200.0,
         doubleSide: true, // Näemme rastilipun sisään.
-        adder: obj => this.placeControls(obj)
-      }
+        adder: (obj) => this.placeControls(obj),
+      },
     ];
     return objects;
   }
 
+  /**
+   * @param {ObjectConfig} item
+   * @param {number} index
+   */
   createMeshInstance(item, index) {
-    const obj = item.mesh.obj.createInstance(`${item.name}${index}`);
-    const sc =
-      item.scale.min + (item.scale.max - item.scale.min) * Math.random();
+    if (!item.mesh.obj) throw new Error("Model not loaded: " + item.name);
+    const obj = /** @type {GameInstance} */ (
+      item.mesh.obj.createInstance(`${item.name}${index}`)
+    );
+    const sc = item.scale.min + (item.scale.max - item.scale.min) * Math.random();
     obj.scaling = obj.scaling.multiplyByFloats(sc, sc, sc);
     obj.skaalaus = sc;
     return obj;
   }
 
+  /**
+   * @param {ObjectConfig} item
+   */
   placeControls(item) {
     const controls = this.rata.controls;
     console.log("controls", controls);
@@ -338,8 +382,11 @@ class App {
     }
   }
 
+  /**
+   * @param {ObjectConfig} item
+   */
   placeRandomlyToLand(item) {
-    for (let i = 0; i < item.count; i++) {
+    for (let i = 0; i < (item.count ?? 0); i++) {
       const obj = this.createMeshInstance(item, i);
 
       // valitse sijainti
@@ -347,11 +394,7 @@ class App {
 
       // Siirrä jos tarpeen. Yleensä nostataa kohteen ylemmäksi maatasosta.
       obj.position = pos.add(
-        item.translate.multiplyByFloats(
-          obj.skaalaus,
-          obj.skaalaus,
-          obj.skaalaus
-        )
+        item.translate.multiplyByFloats(obj.skaalaus, obj.skaalaus, obj.skaalaus),
       );
 
       // Aseta piirtoetäisyys.
@@ -359,8 +402,11 @@ class App {
     }
   }
 
-  createObjects(scene, terrain) {
-    const cfg = (this.conf = this.getObjectConf());
+  /**
+   * @param {import("@babylonjs/core").Scene} scene
+   */
+  createObjects(scene) {
+    const cfg = this.conf;
 
     for (let index = 0; index < cfg.length; index++) {
       const item = cfg[index];
@@ -370,67 +416,44 @@ class App {
         item.mesh.dir,
         item.mesh.file,
         scene,
-        null
-      )
-        .then(result => {
-          const mesh = result.meshes[0];
-          mesh.isVisible = false;
-          this.meshes[index] = mesh;
-          item.mesh.obj = mesh;
-        })
-        .then(() => {
-          if (item.doubleSide === true)
-            this.meshes[index].material.backFaceCulling = false;
-          item.adder(item);
-          this.conf[index].ready = true;
-        });
+        null,
+      ).then((result) => {
+        const mesh = result.meshes[0];
+        if (!(mesh instanceof Mesh)) throw new Error("Invalid mesh: " + item.name);
+        mesh.isVisible = false;
+
+        item.mesh.obj = mesh;
+        if (item.doubleSide && mesh.material) mesh.material.backFaceCulling = false;
+        item.adder(item);
+        item.ready = true;
+      });
     }
   }
 
-  createScene(engine) {
-    const scene = new Scene(engine);
-    this.headLight = new HeadLight(scene); // this.createHeadLight(scene);
-    this.skybox = this.createSkyBox(scene);
-
-    this.terrain = new Terrain();
-    this.vesiraja = 0; //Math.floor((this.terrain.hm.getY(0, 0) - 25) / 5) * 5;
-    this.rata = new Rata(this.terrain.hm, this.vesiraja);
-
-    const ribbon = this.terrain.createRibbon(scene);
-    ribbon.material = this.createSammalMaterial(scene);
-    this.ribbon = ribbon;
-    this.createObjects(scene, this.terrain);
-    //this.kartta = this.createPaper(scene);
-    this.map = new Map(scene, this.terrain, this.rata);
-
+  /**
+   * @param {import("@babylonjs/core").Scene} scene
+   */
+  createWater(scene) {
     const vedenPinta = MeshBuilder.CreatePlane(
       "vesi",
       { size: 10000 }, // Älä käytä liian isoa arvoa, tai rantaviiva rupeaa nykimään. (jokin floatin tarkkuusraja, tms?).
-      scene
+      scene,
     );
     vedenPinta.rotation.x = Math.PI / 2;
     vedenPinta.position.y = 0; // this.vesiraja + 20;
 
-    vedenPinta.material = new StandardMaterial("mirrorMat", scene);
-    vedenPinta.material.backFaceCulling = true;
-    vedenPinta.material.diffuseColor = new Color3(0.1, 0.1, 0.25);
-    vedenPinta.material.emissiveColor = new Color3(0.0, 0.0, 0.05);
-    vedenPinta.material.reflectionTexture = new MirrorTexture(
-      "mirrorText",
-      { ratio: 1.0 },
-      scene,
-      true
-    );
-    vedenPinta.material.reflectionTexture.mirrorPlane = new Plane(0, -1, 0, 1);
-    vedenPinta.material.reflectionTexture.renderList = [
-      this.skybox,
-      this.ribbon
-    ];
-    vedenPinta.material.reflectionTexture.level = 0.3;
+    const water = new StandardMaterial("mirrorMat", scene);
+    water.backFaceCulling = true;
+    water.diffuseColor = new Color3(0.1, 0.1, 0.25);
+    water.emissiveColor = new Color3(0.0, 0.0, 0.05);
+    const mirror = new MirrorTexture("mirrorText", { ratio: 1.0 }, scene, true);
+    mirror.mirrorPlane = new Plane(0, -1, 0, 1);
+    mirror.renderList = [this.skybox, this.ribbon];
+    mirror.level = 0.3;
 
-    vedenPinta.material.reflectionTexture.adaptiveBlurKernel = 32;
-
-    return scene;
+    mirror.adaptiveBlurKernel = 32;
+    water.reflectionTexture = mirror;
+    vedenPinta.material = water;
   }
 
   start() {

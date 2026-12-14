@@ -15,6 +15,9 @@ export default class FpsDisplay {
     return this.text;
   }
 
+  /**
+   * @param {import("@babylonjs/core").Engine} engine
+   */
   updateFps(engine) {
     this.text.text = engine.getFps().toFixed() + " fps   ";
   }

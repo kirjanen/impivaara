@@ -18,7 +18,6 @@ class Terrain {
     hm128.smooth(5);
     hm128.multiply(3.0);
 
-    
     const hm256 = new HeighMap(256, 256);
     hm256.randomize();
     hm256.setEdge(0.5);
@@ -26,7 +25,6 @@ class Terrain {
     hm256.addHeightMap(hm128);
     hm256.smooth(5);
     hm256.multiply(1.0);
-    
 
     const hm = new HeighMap(1024, 1024);
     hm.randomize();
@@ -36,16 +34,18 @@ class Terrain {
     hm.smooth(6);
     hm.multiply(5.0);
 
-
     // Adjust to that 10% is under zero (water)
     const max = hm.getMax();
     const min = hm.getMin();
 
-    hm.decrease(min + 0.3 * (max-min));
+    hm.decrease(min + 0.3 * (max - min));
 
     this.hm = hm;
   }
 
+  /**
+   * @param {import("@babylonjs/core").Scene} scene
+   */
   createRibbon(scene) {
     const pathArray = [];
     const xs = this.hm.getXsize();
@@ -63,12 +63,13 @@ class Terrain {
     return ribbon;
   }
 
+  /**
+   * @param {number} x
+   * @param {number} z
+   */
   getY(x, z) {
     return this.hm.getY(x, z);
   }
-
-  
-
 }
 
 export default Terrain;

@@ -1,5 +1,10 @@
 export default class HeighMap {
+  /**
+   * @param {number} xs
+   * @param {number} zs
+   */
   constructor(xs, zs) {
+    /** @type {number[]} */
     const h = new Array(xs * zs);
     h.fill(0.0);
 
@@ -17,6 +22,9 @@ export default class HeighMap {
     }
   }
 
+  /**
+   * @param {number} val
+   */
   setEdge(val) {
     const { h, xs, zs } = this;
 
@@ -30,6 +38,9 @@ export default class HeighMap {
     }
   }
 
+  /**
+   * @param {number} val
+   */
   multiply(val) {
     const { h, xs, zs } = this;
 
@@ -38,6 +49,9 @@ export default class HeighMap {
     }
   }
 
+  /**
+   * @param {number} val
+   */
   decrease(val) {
     const { h, xs, zs } = this;
 
@@ -45,8 +59,10 @@ export default class HeighMap {
       h[i] = h[i] - val;
     }
   }
-  
 
+  /**
+   * @param {number} n
+   */
   smooth(n) {
     const { h, xs, zs } = this;
     for (let i = 0; i < n; i++) {
@@ -64,6 +80,10 @@ export default class HeighMap {
     }
   }
 
+  /**
+   * @param {number} x
+   * @param {number} z
+   */
   get(x, z) {
     return this.h[x + z * this.xs];
   }
@@ -76,14 +96,20 @@ export default class HeighMap {
     return this.zs;
   }
 
+  /**
+   * @param {number} x
+   * @param {number} z
+   */
   getY(x, z) {
     const x1 = Math.floor(x);
     const z1 = Math.floor(z);
-    if (x1 >= 0 && x1 < this.xs && z1 >= 0 && z1 < this.zs)
-      return this.get(x1, z1);
+    if (x1 >= 0 && x1 < this.xs && z1 >= 0 && z1 < this.zs) return this.get(x1, z1);
     else return 0.0;
   }
 
+  /**
+   * @param {import("./HeighMap").default} hm
+   */
   addHeightMap(hm) {
     const h1 = this.h;
     const xs1 = this.xs;
@@ -189,7 +215,7 @@ export default class HeighMap {
                     xx > 0 ? pos - 1 : -1,
                     zz > 0 ? pos - xs : -1,
                     xx < xs - 1 ? pos + 1 : -1,
-                    zz < zs - 1 ? pos + xs : -1
+                    zz < zs - 1 ? pos + xs : -1,
                   ];
                   const nextPosDir = [3, 4, 1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4];
                   const nextPoss = nextPosSrc.slice(dir, dir + 3);
@@ -222,7 +248,7 @@ export default class HeighMap {
 
                 if (path.length >= 4) {
                   // console.log("Path", path);
-                  paths.push({height, path});
+                  paths.push({ height, path });
                 }
               }
             }
@@ -236,6 +262,9 @@ export default class HeighMap {
     return this.smoothPaths(paths);
   }
 
+  /**
+   * @param {{height:number, path:{x:number,z:number}[]}[]} paths
+   */
   smoothPaths(paths) {
     const count = paths.length;
     const res = [];
@@ -258,7 +287,7 @@ export default class HeighMap {
       }
 
       if (path2.length > 8) {
-        res.push({height: paths[i].height, path: path2});
+        res.push({ height: paths[i].height, path: path2 });
       }
     }
     return res;
