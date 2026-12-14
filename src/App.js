@@ -26,6 +26,7 @@ import Terrain from "./Terrain";
 import FpsDisplay from "./FpsDisplay";
 import PositionDisplay from "./PositionDisplay";
 import LoadingDisplay from "./loadingDisplay";
+import ClockDisplay from "./ClockDisplay";
 import Rata from "./Rata";
 import Map from "./Map";
 import HeadLight from "./HeadLight";
@@ -34,9 +35,13 @@ import HeadLight from "./HeadLight";
 
 class App {
   constructor() {
+    this.started = false;
+    this.nextControl = 1;
     this.fpsDisplay = new FpsDisplay();
     this.posDisplay = new PositionDisplay();
-    this.loadingDipslay = new LoadingDisplay();
+    this.loadingDisplay = new LoadingDisplay();
+    this.clockDisplay = new ClockDisplay();
+    
 
     const canvas = document.getElementById("renderCanvas");
     this.meshes = [];
@@ -54,7 +59,8 @@ class App {
     const advancedTexture = AdvancedDynamicTexture.CreateFullscreenUI("myUI");
     advancedTexture.addControl(this.fpsDisplay.getControl());
     advancedTexture.addControl(this.posDisplay.getControl());
-    advancedTexture.addControl(this.loadingDipslay.getControl());
+    advancedTexture.addControl(this.loadingDisplay.getControl());
+    advancedTexture.addControl(this.clockDisplay.getControl());
 
     this.scene.registerBeforeRender(
       () => (this.camera.position.y = this.cameraY())
@@ -83,6 +89,7 @@ class App {
       this.map.move(this.camera, this.rata.controls[0], this.rata.controls[1]);
     });
 
+    // For waiting loading, and start
     this.scene.registerBeforeRender(() => {
       if (this.conf && !this.ready) {
         const cfg = this.conf;
@@ -92,9 +99,31 @@ class App {
           if (cfg[i].ready) count++;
         }
         this.ready = count == n;
-        if (this.ready) this.loadingDipslay.setText("");
+        if (this.ready) {          
+          this.startTime = Date.now() + 5000;
+          console.log("this.startTime", this.startTime);
+        }
+        if (this.ready) this.loadingDisplay.setText("");
+      } else if (this.ready) {
+        const time = Date.now();        
+        if (this.startTime >time)
+          this.loadingDisplay.setText("Ready...");          
+        else if(this.startTime + 1000 > time) {
+          this.loadingDisplay.setText("GO!");          
+          this.started = true;
+        }          
+        else 
+          this.loadingDisplay.setText("");          
       }
     });
+
+    // For showing time
+    this.scene.registerBeforeRender(() => {
+      if (this.started) {
+        this.clockDisplay.updateTime( Date.now() - this.startTime );             
+      }
+    });
+
   }
 
   limitDistances() {
@@ -229,7 +258,7 @@ class App {
           min: 0.3,
           max: 2.0
         },
-        count: 600,
+        count: 1600,
         drawDistance: 200.0,
         placer: obj => this.place_randomly(obj),
         adder: obj => this.placeRandomlyToLand(obj)
@@ -246,7 +275,7 @@ class App {
           min: 0.3,
           max: 2.0
         },
-        count: 1000,
+        count: 2000,
         drawDistance: 150.0,
         adder: obj => this.placeRandomlyToLand(obj)
       },

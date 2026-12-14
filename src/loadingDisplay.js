@@ -7,7 +7,7 @@ export default class LoadingDisplay {
     text.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
     text.textVerticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
     text.color = "#AAA";
-    text.fontSize = 24;
+    text.fontSize = 48;
     this.text = text;
   }
 
