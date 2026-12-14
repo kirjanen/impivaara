@@ -1,0 +1,18 @@
+import { Vector3 } from "@babylonjs/core/Maths/math";
+import { loadModel } from "../assets/ModelLoader.js";
+import { config } from "../config.js";
+/**
+ * @param {import("@babylonjs/core").Scene} scene
+ * @param {import("../terrain/Terrain.js").default} terrain
+ * @param {import("./Course.js").default} course
+ */
+export async function loadControls(scene, terrain, course) {
+  const source = await loadModel(scene, "lippu2.babylon", "Cylinder");
+  if (source.material) source.material.backFaceCulling = false;
+  return course.controls.map(({ x, z }, i) => {
+    const mesh = source.createInstance("flag" + i);
+    mesh.scaling.scaleInPlace(0.3);
+    mesh.position = new Vector3(x, terrain.getY(x, z) + 0.7, z);
+    return { mesh, distance: config.terrain.size };
+  });
+}

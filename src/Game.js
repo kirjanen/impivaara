@@ -1,14 +1,13 @@
+import { loadForest } from "./environment/Forest.js";
+import { loadRocks } from "./environment/Rocks.js";
+import { loadControls } from "./orienteering/ControlPoint.js";
 import createSkyBox from "./environment/Sky.js";
 import createWater from "./environment/Water.js";
 import createTerrainMaterial from "./terrain/TerrainMaterial.js";
 import { config } from "./config.js";
-import "@babylonjs/core/Loading/Plugins/babylonFileLoader";
-import "@babylonjs/core/Meshes/instancedMesh";
-import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { Scene } from "@babylonjs/core/scene";
-import { Vector3, Axis, Space } from "@babylonjs/core/Maths/math";
+import { Vector3 } from "@babylonjs/core/Maths/math";
 import { Engine } from "@babylonjs/core/Engines/engine";
-import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { FxaaPostProcess } from "@babylonjs/core/PostProcesses/fxaaPostProcess";
 import { AdvancedDynamicTexture } from "@babylonjs/gui/2D";
@@ -23,20 +22,6 @@ import HeadLight from "./player/HeadLight.js";
 //import "@babylonjs/core/Debug/debugLayer";
 // import "@babylonjs/inspector";
 
-/** @typedef {import("@babylonjs/core").InstancedMesh & {scaleFactor: number, drawDistance?: number}} GameInstance */
-/**
- * @typedef {object} ObjectConfig
- * @property {string} name
- * @property {{dir:string, file:string, name:string, obj?:import("@babylonjs/core").Mesh}} mesh
- * @property {Vector3} translate
- * @property {{min:number, max:number}} scale
- * @property {number} [count]
- * @property {number} drawDistance
- * @property {boolean} [doubleSide]
- * @property {boolean} [ready]
- * @property {(instance:GameInstance) => Vector3} [placer]
- * @property {(config:ObjectConfig) => void} adder
- */
 class Game {
   constructor() {
     this.started = false;
@@ -50,7 +35,8 @@ class Game {
     if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Missing #renderCanvas");
     this.ready = false;
     this.startTime = 0;
-    this.conf = this.getObjectConf();
+    /** @type {{mesh:import("@babylonjs/core").InstancedMesh,distance:number}[]} */
+    this.instances = [];
     this.engine = new Engine(canvas);
     const scene = (this.scene = new Scene(this.engine));
     this.headLight = new HeadLight(scene); // this.createHeadLight(scene);
@@ -63,7 +49,7 @@ class Game {
     const ribbon = this.terrain.createRibbon(scene);
     ribbon.material = createTerrainMaterial(scene);
     this.ribbon = ribbon;
-    this.createObjects(scene);
+
     //this.kartta = this.createPaper(scene);
     this.map = new Map(scene, this.terrain, this.course);
 
@@ -108,20 +94,7 @@ class Game {
 
     // For waiting loading, and start
     this.scene.registerBeforeRender(() => {
-      if (this.conf && !this.ready) {
-        const cfg = this.conf;
-        const n = cfg.length;
-        let count = 0;
-        for (let i = 0; i < n; i++) {
-          if (cfg[i].ready) count++;
-        }
-        this.ready = count == n;
-        if (this.ready) {
-          this.startTime = Date.now() + config.game.countdownSeconds * 1000;
-          console.log("this.startTime", this.startTime);
-        }
-        if (this.ready) this.loadingDisplay.setText("");
-      } else if (this.ready) {
+      if (this.ready) {
         const time = Date.now();
         if (this.startTime > time) this.loadingDisplay.setText("Ready...");
         else if (this.startTime + config.game.goSeconds * 1000 > time) {
@@ -139,18 +112,30 @@ class Game {
     });
   }
 
-  limitDistances() {
-    const pos = this.camera.position;
-    const meshes = this.scene.meshes;
-    const n = meshes.length;
-    for (let i = 0; i < n; i++) {
-      const m = meshes[i];
-      if ("drawDistance" in m && typeof m.drawDistance === "number") {
-        m.isVisible = Vector3.Distance(m.position, pos) < m.drawDistance;
-      }
+  async loadEnvironment() {
+    const { scene, terrain, course } = this;
+    try {
+      const groups = await Promise.all([
+        loadForest(scene, terrain),
+        loadRocks(scene, terrain),
+        loadControls(scene, terrain, course),
+      ]);
+      this.instances = groups.flat();
+      this.ready = true;
+      this.startTime = Date.now() + config.game.countdownSeconds * 1000;
+    } catch (error) {
+      this.loadingDisplay.setText(
+        error instanceof Error ? error.message : "Loading failed",
+      );
+      console.error(error);
     }
   }
-
+  limitDistances() {
+    for (const { mesh, distance } of this.instances)
+      mesh.isVisible =
+        Vector3.DistanceSquared(mesh.position, this.camera.position) <
+        distance * distance;
+  }
   cameraY() {
     const py = this.lastCameraY;
     const cy = this.terrain.getY(this.camera.position.x, this.camera.position.z);
@@ -180,196 +165,8 @@ class Game {
     return camera;
   }
 
-  /**
-   * @param {number} y
-   */
-  isGoodPlace(y) {
-    // Älä pistä rantaan tai veteen.
-    if (y <= config.terrain.waterLevel + config.terrain.minLandHeight) return false;
-    return true;
-  }
-
-  /**
-   * @param {GameInstance} obj
-   */
-  placeRandomly(obj) {
-    // Rotate all items over Y-axis
-    const angle = 2.0 * Math.PI * Math.random();
-    obj.rotate(Axis.Y, angle, Space.WORLD);
-    let x;
-    let y;
-    let z;
-    // Generate locations
-    do {
-      x = config.terrain.size * Math.random();
-      z = config.terrain.size * Math.random();
-      y = this.terrain.getY(x, z);
-    } while (!this.isGoodPlace(y));
-    const pos = new Vector3(x, y, z);
-    return pos;
-  }
-
-  getObjectConf() {
-    /** @type {ObjectConfig[]} */
-    const objects = [
-      {
-        name: "manty",
-        mesh: {
-          dir: "mesh/",
-          file: "meshs.babylon",
-          name: "Tree",
-        },
-        translate: new Vector3(0.0, 6.5, 0.0),
-        scale: {
-          min: 0.3,
-          max: 2.0,
-        },
-        count: config.forest.pines,
-        drawDistance: 200.0,
-        placer: (obj) => this.placeRandomly(obj),
-        adder: (obj) => this.placeRandomlyToLand(obj),
-      },
-      {
-        name: "kuusi",
-        mesh: {
-          dir: "mesh/",
-          file: "meshs.babylon",
-          name: "Cube.000",
-        },
-        translate: new Vector3(0.0, 4.5, 0.0),
-        scale: {
-          min: 0.3,
-          max: 2.0,
-        },
-        count: config.forest.spruces,
-        drawDistance: 150.0,
-        adder: (obj) => this.placeRandomlyToLand(obj),
-      },
-      {
-        name: "kivi",
-        mesh: {
-          dir: "mesh/",
-          file: "meshs.babylon",
-          name: "Icosphere",
-        },
-        translate: new Vector3(0.0, 0.5, 0.0),
-        scale: {
-          min: 0.3,
-          max: 2.0,
-        },
-        count: config.forest.rocks,
-        drawDistance: 100.0,
-        adder: (obj) => this.placeRandomlyToLand(obj),
-      },
-      {
-        name: "lippu",
-        mesh: {
-          dir: "mesh/",
-          file: "lippu2.babylon",
-          name: "Cylinder",
-        },
-        translate: new Vector3(0.0, 0.7, 0.0),
-        scale: {
-          min: 0.3,
-          max: 0.3,
-        },
-        drawDistance: 200.0,
-        doubleSide: true, // Näemme rastilipun sisään.
-        adder: (obj) => this.placeControls(obj),
-      },
-    ];
-    return objects;
-  }
-
-  /**
-   * @param {ObjectConfig} item
-   * @param {number} index
-   */
-  createMeshInstance(item, index) {
-    if (!item.mesh.obj) throw new Error("Model not loaded: " + item.name);
-    const obj = /** @type {GameInstance} */ (
-      item.mesh.obj.createInstance(`${item.name}${index}`)
-    );
-    const sc = item.scale.min + (item.scale.max - item.scale.min) * Math.random();
-    obj.scaling = obj.scaling.multiplyByFloats(sc, sc, sc);
-    obj.scaleFactor = sc;
-    return obj;
-  }
-
-  /**
-   * @param {ObjectConfig} item
-   */
-  placeControls(item) {
-    const controls = this.course.controls;
-    console.log("controls", controls);
-
-    for (let i = 0; i < controls.length; i++) {
-      const obj = this.createMeshInstance(item, i);
-
-      const x = controls[i].x;
-      const z = controls[i].z;
-      const y = this.terrain.getY(x, z);
-      const pos = new Vector3(x, y, z);
-      obj.position = pos.add(item.translate);
-
-      // Rastit näkymään kaukaa
-      obj.drawDistance = config.terrain.size;
-    }
-  }
-
-  /**
-   * @param {ObjectConfig} item
-   */
-  placeRandomlyToLand(item) {
-    for (let i = 0; i < (item.count ?? 0); i++) {
-      const obj = this.createMeshInstance(item, i);
-
-      // valitse sijainti
-      const pos = item.placer ? item.placer(obj) : this.placeRandomly(obj);
-
-      // Siirrä jos tarpeen. Yleensä nostataa kohteen ylemmäksi maatasosta.
-      obj.position = pos.add(
-        item.translate.multiplyByFloats(
-          obj.scaleFactor,
-          obj.scaleFactor,
-          obj.scaleFactor,
-        ),
-      );
-
-      // Aseta piirtoetäisyys.
-      obj.drawDistance = 2.0 * item.drawDistance * obj.scaleFactor;
-    }
-  }
-
-  /**
-   * @param {import("@babylonjs/core").Scene} scene
-   */
-  createObjects(scene) {
-    const cfg = this.conf;
-
-    for (let index = 0; index < cfg.length; index++) {
-      const item = cfg[index];
-
-      SceneLoader.ImportMeshAsync(
-        item.mesh.name,
-        item.mesh.dir,
-        item.mesh.file,
-        scene,
-        null,
-      ).then((result) => {
-        const mesh = result.meshes[0];
-        if (!(mesh instanceof Mesh)) throw new Error("Invalid mesh: " + item.name);
-        mesh.isVisible = false;
-
-        item.mesh.obj = mesh;
-        if (item.doubleSide && mesh.material) mesh.material.backFaceCulling = false;
-        item.adder(item);
-        item.ready = true;
-      });
-    }
-  }
-
   start() {
+    void this.loadEnvironment();
     this.engine.runRenderLoop(() => {
       this.scene.render();
     });
