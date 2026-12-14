@@ -1,3 +1,9 @@
 node_modules/
 /build/
 /dist/main.js
+
+# Local logs and editor backups
+*.log
+Connections_incoming.txt
+*.blend[0-9]*
+*.tgd_bak
