@@ -59,14 +59,14 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       { timeout: 10000 },
     );
     const clock = await page.evaluate(
-      () => window.__impivaara.ui.clockDisplay.getControl().text,
+      () => window.__impivaara.ui.clockDisplay.total.value.textContent,
     );
     expect(clock).toMatch(/^\d{2}:\d{2}\.\d{2}$/);
     await page.waitForFunction(
       (first) => {
         const game = window.__impivaara;
         return (
-          game.ui.clockDisplay.getControl().text > first &&
+          game.ui.clockDisplay.total.value.textContent > first &&
           game.ui.loadingDisplay.getControl().text === "" &&
           game.scene.isReady()
         );
@@ -93,6 +93,88 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       course: true,
       models: true,
     });
+    // Measure movement relative to the camera heading on the random course.
+    for (const [key, forward, right] of [
+      ["w", 1, 0],
+      ["s", -1, 0],
+      ["a", 0, -1],
+      ["d", 0, 1],
+      ["ArrowUp", 1, 0],
+      ["ArrowDown", -1, 0],
+      ["ArrowLeft", 0, -1],
+      ["ArrowRight", 0, 1],
+    ]) {
+      await test.step("Move with " + key, async () => {
+        const origin = await page.evaluate(() => {
+          const { position, rotation } = window.__impivaara.player.camera;
+          return { x: position.x, z: position.z, yaw: rotation.y };
+        });
+        await page.keyboard.down(key);
+        try {
+          await page.waitForFunction(
+            ({ origin, forward, right }) => {
+              const { x, z } = window.__impivaara.player.camera.position;
+              const sin = Math.sin(origin.yaw),
+                cos = Math.cos(origin.yaw);
+              return (
+                (x - origin.x) * (forward * sin + right * cos) +
+                  (z - origin.z) * (forward * cos - right * sin) >
+                0.1
+              );
+            },
+            { origin, forward, right },
+            { timeout: 3000 },
+          );
+        } finally {
+          await page.keyboard.up(key);
+        }
+      });
+    }
+
+    const times = page.locator("#race-times strong");
+    await expect(times.nth(2)).toHaveText("—");
+    const visit = async (index) =>
+      page.evaluate((i) => {
+        const game = window.__impivaara;
+        const { x, z } = game.course.controls[i];
+        const camera = game.player.camera;
+        camera.cameraDirection.setAll(0);
+        camera.position.x = x;
+        camera.position.z = z;
+      }, index);
+    const finish = await page.evaluate(
+      () => window.__impivaara.course.controls.length - 1,
+    );
+    for (let i = 1; i <= finish; i++) {
+      await visit(i);
+      if (config.map.showPlayer) {
+        await page.waitForFunction(
+          ({ size, speed }) => {
+            const { player, map } = window.__impivaara;
+            const { x, z } = player.camera.position;
+            const marker = map.marker;
+            return (
+              player.camera.speed === speed &&
+              marker?.isVisible &&
+              marker.parent === map.mesh &&
+              Math.abs((marker.position.x / map.paperSize + 0.5) * size - x) < 0.001 &&
+              Math.abs((marker.position.y / map.paperSize + 0.5) * size - z) < 0.001
+            );
+          },
+          { size: config.terrain.size, speed: config.player.speed },
+          { timeout: 3000 },
+        );
+      }
+      await expect
+        .poll(() => page.evaluate(() => window.__impivaara.race.splits.length))
+        .toBe(i);
+      const leg = await page.evaluate(() => window.__impivaara.race.previous.legTime);
+      const date = new Date(leg).toISOString().slice(14, 22);
+      await expect(times.nth(2)).toHaveText(date);
+      if (i < finish) await expect(times.nth(1)).toHaveText(/^00:0[0-9]\.\d{2}$/);
+    }
+    await expect(times.nth(1)).toHaveText("—");
+    await expect(page.locator("#race-times")).toContainText("Maalissa");
     for (const asset of [
       "/mesh/meshs.babylon",
       "/mesh/lippu2.babylon",

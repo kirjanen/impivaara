@@ -1,0 +1,42 @@
+#race-times {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, 96vw);
+  pointer-events: none;
+  user-select: none;
+  background: rgba(3, 17, 26, 0.88);
+  color: #faf8eb;
+  border: 1px solid #ffffff29;
+  border-radius: 8px;
+  padding: 8px 0;
+  text-align: center;
+}
+#race-times:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+#race-times div + div {
+  border-left: 1px solid #ffffff33;
+}
+#race-times span {
+  display: block;
+  color: #cad9df;
+  font:
+    600 clamp(10px, 2.7vw, 12px) "Segoe UI",
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+#race-times strong {
+  display: block;
+  font:
+    700 clamp(15px, 4.7vw, 23px) Consolas,
+    monospace;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+#race-times div:nth-child(2) strong {
+  color: #ff995d;
+}

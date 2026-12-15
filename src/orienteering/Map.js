@@ -35,6 +35,39 @@ export default class Map {
     texture.update();
 
     this.mesh = mapMesh;
+    this.marker = config.map.showPlayer ? this.createMarker(scene) : null;
+  }
+
+  /** @param {import("@babylonjs/core").Scene} scene */
+  createMarker(scene) {
+    // Keep the marker on the paper without redrawing the entire terrain texture.
+    const marker = MeshBuilder.CreatePlane(
+      "playerMarker",
+      { size: this.paperSize * 0.026 },
+      scene,
+    );
+    marker.parent = this.mesh;
+    marker.isPickable = false;
+    const texture = new DynamicTexture("positionDot", 128, scene, false);
+    texture.hasAlpha = true;
+    const ctx = texture.getContext();
+    for (const { radius, color } of [
+      { radius: 63, color: "#17283a" },
+      { radius: 55, color: "#ffffff" },
+      { radius: 40, color: "#f12229" },
+    ]) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(64, 64, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    texture.update();
+    const material = new StandardMaterial("positionMarker", scene);
+    material.disableLighting = true;
+    material.emissiveTexture = texture;
+    material.opacityTexture = texture;
+    marker.material = material;
+    return marker;
   }
 
   /**
@@ -198,6 +231,16 @@ export default class Map {
    * @param {{x:number,z:number}} control2
    */
   move(camera, control1, control2) {
+    if (this.marker) {
+      const { x, z } = camera.position;
+      const size = config.terrain.size;
+      this.marker.isVisible = x >= 0 && x <= size && z >= 0 && z <= size;
+      this.marker.position.set(
+        (x / size - 0.5) * this.paperSize,
+        (z / size - 0.5) * this.paperSize,
+        -0.0005,
+      );
+    }
     // Rastivälin keskipiste maastossa
     const mx = (control1.x + control2.x) / 2;
     const mz = (control1.z + control2.z) / 2;

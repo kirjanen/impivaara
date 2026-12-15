@@ -16,12 +16,11 @@ export default class Hud {
     advancedTexture.addControl(this.fpsDisplay.getControl());
     advancedTexture.addControl(this.posDisplay.getControl());
     advancedTexture.addControl(this.loadingDisplay.getControl());
-    advancedTexture.addControl(this.clockDisplay.getControl());
   }
   /**
    * @param {import("@babylonjs/core").Engine} engine
    * @param {import("@babylonjs/core").Vector3} position
-   * @param {import("../orienteering/RaceClock.js").RaceClock} race
+   * @param {import("../orienteering/Race.js").Race} race
    */
   update(engine, position, race) {
     this.fpsDisplay.updateFps(engine);
@@ -32,6 +31,6 @@ export default class Hud {
         (state) => state === race.state,
       )
     )
-      this.clockDisplay.updateTime(race.elapsed);
+      this.clockDisplay.update(race);
   }
 }

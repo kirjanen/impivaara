@@ -1,35 +1,65 @@
-import { TextBlock, Control } from "@babylonjs/gui";
+import { GameState } from "../orienteering/RaceClock.js";
+import "./clock.css";
 
+/** @param {number|null} time Milliseconds since the start of the race or leg. */
+export function formatTime(time) {
+  if (time === null) return "—";
+  const hundredths = Math.floor(time / 10);
+  const minutes = Math.floor(hundredths / 6000);
+  const seconds = Math.floor(hundredths / 100) % 60;
+  return pad(minutes) + ":" + pad(seconds) + "." + pad(hundredths % 100);
+}
+/** @param {number} n */
+function pad(n) {
+  return String(n).padStart(2, "0");
+}
+/** @param {string} title */
+function column(title) {
+  const cell = document.createElement("div");
+  const label = document.createElement("span");
+  label.textContent = title;
+  const value = document.createElement("strong");
+  cell.append(label, value);
+  return { cell, label, value };
+}
 export default class ClockDisplay {
   constructor() {
-    const text = new TextBlock();
-    text.text = "";
-    text.textHorizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
-    text.textVerticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
-    text.color = "#AAA";
-    text.fontSize = 32;
-    this.text = text;
+    this.panel = document.createElement("aside");
+    this.panel.id = "race-times";
+    this.panel.setAttribute("aria-label", "Ajanotto");
+    this.panel.hidden = true;
+    this.shownSplits = -1;
+    this.shownTime = -1;
+    this.total = column("Kokonaisaika");
+    this.current = column("Nykyinen väli");
+    this.previous = column("Edellinen väli");
+    this.panel.append(this.total.cell, this.current.cell, this.previous.cell);
+    document.body.append(this.panel);
   }
+  /** @param {import("../orienteering/Race.js").Race} race */
+  update(race) {
+    const tick = Math.floor(race.elapsed / 10);
+    if (this.shownTime === tick && this.shownSplits === race.splits.length) return;
+    this.shownTime = tick;
+    this.total.value.textContent = formatTime(race.elapsed);
+    this.current.value.textContent = formatTime(race.currentTime);
+    if (this.shownSplits === race.splits.length) return;
+    this.shownSplits = race.splits.length;
+    this.panel.hidden = false;
+    const finished = race.state === GameState.FINISHED;
+    const last = race.controls.length - 1;
+    /** @param {number} i */
+    const point = (i) => (i === 0 ? "L" : i === last ? "M" : String(i));
+    /** @param {number} i */
+    const leg = (i) => point(i - 1) + "–" + point(i);
 
-  getControl() {
-    return this.text;
-  }
-
-  /**
-   * @param {number} num
-   */
-  pad(num) {
-    return num < 10 ? `0${num}` : `${num}`;
-  }
-
-  /**
-   * @param {number} time Elapsed race time in milliseconds.
-   */
-  updateTime(time) {
-    const t = time / 1000;
-    const csec = Math.floor((time % 1000) / 10);
-    const sec = Math.floor(t % 60);
-    const min = Math.floor(t / 60);
-    this.text.text = `${this.pad(min)}:${this.pad(sec)}.${this.pad(csec)}`;
+    this.current.label.textContent = finished
+      ? "Maalissa"
+      : "Väli " + leg(race.legIndex + 1);
+    const previous = race.previous;
+    this.previous.label.textContent = previous
+      ? "Edellinen " + leg(previous.control)
+      : "Edellinen";
+    this.previous.value.textContent = formatTime(previous?.legTime ?? null);
   }
 }

@@ -1,5 +1,5 @@
 import Hud from "./ui/Hud.js";
-import { RaceClock } from "./orienteering/RaceClock.js";
+import { Race } from "./orienteering/Race.js";
 import Player from "./player/Player.js";
 import { loadForest } from "./environment/Forest.js";
 import { loadRocks } from "./environment/Rocks.js";
@@ -17,7 +17,6 @@ import Map from "./orienteering/Map.js";
 
 class Game {
   constructor() {
-    this.race = new RaceClock();
     const canvas = document.getElementById("renderCanvas");
     if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Missing #renderCanvas");
 
@@ -31,6 +30,7 @@ class Game {
     this.terrain = new Terrain();
     this.course = new Course(this.terrain.hm, config.terrain.waterLevel);
 
+    this.race = new Race(this.course.controls);
     const ribbon = this.terrain.createRibbon(scene);
     ribbon.material = createTerrainMaterial(scene);
     this.ribbon = ribbon;
@@ -47,9 +47,9 @@ class Game {
     this.player.update();
     this.limitDistances();
     const { camera } = this.player;
-    const [start, first] = this.course.controls;
-    this.map.move(camera, start, first);
-    this.race.update();
+    this.race.track(camera.position);
+    const i = this.race.legIndex;
+    this.map.move(camera, this.course.controls[i], this.course.controls[i + 1]);
     this.ui.update(this.engine, camera.position, this.race);
   }
   async loadEnvironment() {

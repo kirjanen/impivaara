@@ -10,6 +10,10 @@ import { config } from "../config.js";
 export default function createCamera(canvas, scene, start) {
   const camera = new FreeCamera("camera1", new Vector3(start.x, 500, start.z), scene);
   camera.setTarget(Vector3.Zero());
+  camera.keysUp.push("W".charCodeAt(0));
+  camera.keysLeft.push("A".charCodeAt(0));
+  camera.keysDown.push("S".charCodeAt(0));
+  camera.keysRight.push("D".charCodeAt(0));
   camera.attachControl(canvas, true);
   camera.minZ = 0.5;
   camera.speed = config.player.speed;

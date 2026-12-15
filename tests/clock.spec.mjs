@@ -16,3 +16,40 @@ test("A delayed frame cannot skip the start; pauses and finish freeze elapsed ti
   expect(clock.state).toBe(GameState.FINISHED);
   expect(clock.elapsed).toBe(4000);
 });
+
+import { Race } from "../src/orienteering/Race.js";
+import { config } from "../src/config.js";
+test("Only the expected control counts, with precise leg and total times", () => {
+  const start = { x: 0, z: 0 },
+    first = { x: 100, z: 0 },
+    second = { x: 100, z: 100 },
+    finish = { x: 0, z: 100 };
+  const race = new Race([start, first, second, finish]);
+  race.countdown(0);
+  const t = race.startTime;
+  race.track(first, t - 1);
+  race.track(start, t);
+  race.track(second, t + 100);
+  race.track(finish, t + 200);
+  race.track({ x: first.x + config.game.punchRadius + 0.1, z: 0 }, t + 500);
+  expect(race.splits).toHaveLength(0);
+  race.track({ x: first.x + config.game.punchRadius, z: 0 }, t + 1234);
+  expect(race.currentTime).toBe(0);
+  race.track(first, t + 2000);
+  expect(race.currentTime).toBe(766);
+  race.pause(t + 2200);
+  race.track(second, t + 3000);
+  expect(race.splits).toHaveLength(1);
+  race.resume(t + 3200);
+  race.track(second, t + 5500);
+  race.track(finish, t + 9000);
+  race.track(finish, t + 10000);
+  expect(race.state).toBe(GameState.FINISHED);
+  expect(race.elapsed).toBe(8000);
+  expect(race.currentTime).toBeNull();
+  expect(race.splits).toEqual([
+    { control: 1, elapsed: 1234, legTime: 1234 },
+    { control: 2, elapsed: 4500, legTime: 3266 },
+    { control: 3, elapsed: 8000, legTime: 3500 },
+  ]);
+});
