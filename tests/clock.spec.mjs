@@ -47,9 +47,30 @@ test("Only the expected control counts, with precise leg and total times", () =>
   expect(race.state).toBe(GameState.FINISHED);
   expect(race.elapsed).toBe(8000);
   expect(race.currentTime).toBeNull();
-  expect(race.splits).toEqual([
+  expect(
+    race.splits.map(({ control, elapsed, legTime }) => ({ control, elapsed, legTime })),
+  ).toEqual([
     { control: 1, elapsed: 1234, legTime: 1234 },
     { control: 2, elapsed: 4500, legTime: 3266 },
     { control: 3, elapsed: 8000, legTime: 3500 },
+  ]);
+});
+
+test("leg distances follow the route while lines use map centres", () => {
+  const start = { x: 0, z: 0 },
+    finish = { x: 60, z: 80 };
+  const race = new Race(
+    [start, { x: 62, z: 0 }, finish],
+    [start, { x: 60, z: 0 }, finish],
+  );
+  race.countdown(0);
+  const t = race.startTime;
+  race.track({ x: 0, z: 40 }, t + 1000);
+  race.track({ x: 60, z: 40 }, t + 2000);
+  race.track({ x: 60, z: 0 }, t + 3000);
+  race.track(finish, t + 4000);
+  expect(race.splits.map((s) => [s.distance, s.line])).toEqual([
+    [140, 60],
+    [80, 80],
   ]);
 });

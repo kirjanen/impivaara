@@ -1,3 +1,5 @@
+import { showResults } from "./ui/Results.js";
+import { GameState } from "./orienteering/RaceClock.js";
 import Hud from "./ui/Hud.js";
 import { Race } from "./orienteering/Race.js";
 import Player from "./player/Player.js";
@@ -30,7 +32,7 @@ class Game {
     this.terrain = new Terrain();
     this.course = new Course(this.terrain.hm, config.terrain.waterLevel);
 
-    this.race = new Race(this.course.flags);
+    this.race = new Race(this.course.flags, this.course.controls);
     const ribbon = this.terrain.createRibbon(scene);
     ribbon.material = createTerrainMaterial(scene);
     this.ribbon = ribbon;
@@ -74,10 +76,19 @@ class Game {
         Vector3.DistanceSquared(mesh.position, this.player.camera.position) <
         distance * distance;
   }
-  start() {
+  /** @param {()=>void} returnToMenu */
+  start(returnToMenu) {
     void this.loadEnvironment();
     this.engine.runRenderLoop(() => {
       this.scene.render();
+      if (this.race.state === GameState.FINISHED) {
+        this.engine.stopRenderLoop();
+        this.player.camera.detachControl();
+        window.setTimeout(() => {
+          this.ui.clockDisplay.panel.remove();
+          showResults(this.race, returnToMenu);
+        }, 1800);
+      }
     });
   }
 }

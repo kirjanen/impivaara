@@ -278,6 +278,9 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       });
     }
 
+    const punch = page.locator("#race-times output");
+    await expect(page.locator("#race-times")).toContainText("K–1");
+    await expect(punch).toBeHidden();
     const times = page.locator("#race-times strong");
     await expect(times.nth(2)).toHaveText("—");
     const visit = async (index) =>
@@ -316,6 +319,11 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       await expect
         .poll(() => page.evaluate(() => window.__impivaara.race.splits.length))
         .toBe(i);
+      if (i < finish) {
+        await expect(punch).toHaveText("✓ Rasti " + i + " leimattu");
+        await expect(punch).toBeVisible();
+        if (i === 1) await expect(punch).toBeHidden();
+      } else await expect(punch).toBeHidden();
       const leg = await page.evaluate(() => window.__impivaara.race.previous.legTime);
       const date = new Date(leg).toISOString().slice(14, 22);
       await expect(times.nth(2)).toHaveText(date);
@@ -323,6 +331,57 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     }
     await expect(times.nth(1)).toHaveText("—");
     await expect(page.locator("#race-times")).toContainText("Maalissa");
+    const results = page.locator("#results");
+    await expect(results).toBeVisible();
+    await expect(results.locator("tbody tr")).toHaveCount(finish);
+    await expect(results.locator("tbody th").first()).toHaveText("K–1");
+    await expect(results.locator("tbody th").last()).toHaveText(finish - 1 + "–M");
+    await expect(results.locator("tfoot td").first()).toHaveText(
+      await page.evaluate(() =>
+        new Date(window.__impivaara.race.elapsed).toISOString().slice(14, 22),
+      ),
+    );
+    await expect(results.locator("thead th").nth(1)).toHaveText("Rastivälin aika");
+    await expect(results.locator("thead th").nth(2)).toHaveText("Väliaika");
+    await expect(results.locator("tbody tr").last().locator("td").nth(1)).toHaveText(
+      await results.locator("tfoot td").first().innerText(),
+    );
+    await expect(results.locator("tfoot td").nth(2)).toHaveText(/^\d+:\d{2}$/);
+    await results.getByRole("button").click();
+    await expect(results).toBeHidden();
+    // Verify that detours do not change the denominator for either legs or totals.
+    await page.evaluate(async () => {
+      const { showResults } = await import("/src/ui/Results.js");
+      showResults(
+        {
+          elapsed: 300000,
+          splits: [
+            { control: 1, legTime: 120000, elapsed: 120000, distance: 500, line: 400 },
+            { control: 2, legTime: 180000, elapsed: 300000, distance: 650, line: 600 },
+          ],
+        },
+        () => {},
+      );
+    });
+    await expect(results.locator("#race-summary dd")).toHaveText([
+      "05:00.00",
+      "4:21 min/km",
+      "5:00 min/km",
+      "1150 m",
+      "1000 m",
+      "150 m",
+    ]);
+    await expect(results.locator("td:nth-of-type(3)")).toHaveText([
+      "5:00",
+      "5:00",
+      "5:00",
+    ]);
+    await results.getByRole("button").click();
+    await expect(page.locator("#start")).toBeEnabled();
+    await expect(page.locator("#renderCanvas")).toBeHidden();
+    await page.locator("#start").click();
+    await expect(page.locator("#renderCanvas")).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("#race-times")).toHaveCount(1);
     for (const asset of [
       "/mesh/meshs.babylon",
       "/mesh/lippu2.babylon",

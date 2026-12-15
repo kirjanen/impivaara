@@ -61,11 +61,38 @@
           kaksoisympyrä maalin. Musta piste merkitsee kiveä. Mitä suurempi piste, sitä
           suurempi kivi. Rastilippu on rastirenkaan keskellä olevan kiven vieressä. Seuraa
           violettia rataa. Leimaus tapahtuu automaattisesti, kun käyt riittävän lähellä
-          seuraavaa rastilippua. Kellossa L tarkoittaa lähtöä ja M maalia.
+          seuraavaa rastilippua. Kellossa K tarkoittaa lähtöä ja M maalia.
         </p>
         <form method="dialog"><button>SULJE</button></form>
       </dialog>
     </main>
+    <dialog id="results" aria-labelledby="results-title">
+      <div class="label">Impivaara · Maalissa</div>
+      <h2 id="results-title">Koko suoritus</h2>
+      <dl id="race-summary"></dl>
+      <h3>Rastivälit</h3>
+      <div class="result-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Väli</th>
+              <th>Rastivälin aika</th>
+              <th>Väliaika</th>
+              <th>Keskinopeus<br />min/km</th>
+              <th>Kuljettu<br />m</th>
+              <th>Viiva<br />m</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot></tfoot>
+        </table>
+      </div>
+      <p>
+        Taulukon keskinopeus lasketaan ajan ja viivan pituuden perusteella. Viiva on
+        rastien välinen suora matka kartalla.
+      </p>
+      <form method="dialog"><button>TAKAISIN ALKUVALIKKOON</button></form>
+    </dialog>
     <canvas
       id="renderCanvas"
       hidden

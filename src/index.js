@@ -22,13 +22,24 @@ start.addEventListener("click", async () => {
     const { default: Game } = await import("./Game.js");
     canvas.hidden = false;
     const app = new Game();
-    app.start();
+    const resizeGame = () => app.engine.resize();
+    app.start(() => {
+      window.removeEventListener("resize", resizeGame);
+      app.engine.dispose();
+      canvas.hidden = true;
+      canvas.before(menu);
+      start.disabled = false;
+      element("status").textContent = "";
+      window.addEventListener("resize", redraw);
+      redraw();
+      start.focus();
+    });
     if (import.meta.env.DEV && import.meta.env.MODE === "smoke")
       Object.assign(window, { __impivaara: app });
     window.removeEventListener("resize", redraw);
     menu.remove();
     canvas.focus();
-    window.addEventListener("resize", () => app.engine.resize());
+    window.addEventListener("resize", resizeGame);
   } catch (error) {
     canvas.hidden = true;
     start.disabled = false;

@@ -41,7 +41,7 @@
   color: #ff995d;
 }
 
-#race-times div:last-child span {
+#race-times div:last-of-type span {
   text-transform: none;
 }
 @media (max-width: 480px) {
@@ -52,4 +52,19 @@
     font-size: 2.55vw;
     letter-spacing: 0;
   }
+}
+
+#race-times output {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 9px 18px;
+  border-radius: 20px;
+  background: #073a30;
+  border: 1px solid #65dfa9;
+  color: #dcffed;
+  font-weight: 700;
+  box-shadow: 0 3px 12px #0005;
 }

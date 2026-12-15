@@ -2,11 +2,15 @@ import { GameState, RaceClock } from "./RaceClock.js";
 import { config } from "../config.js";
 
 export class Race extends RaceClock {
-  /** @param {{x:number,z:number}[]} controls Start, ordered controls, finish. */
-  constructor(controls) {
+  /** @param {{x:number,z:number}[]} controls Start, ordered flags, finish.
+   * @param {{x:number,z:number}[]} centres Map circle centres. */
+  constructor(controls, centres = controls) {
     super();
     this.controls = controls;
-    /** @type {{control:number, elapsed:number, legTime:number}[]} */
+    this.centres = centres;
+    this.lastPosition = { ...controls[0] };
+    this.distance = 0;
+    /** @type {{control:number, elapsed:number, legTime:number,distance:number,line:number}[]} */
     this.splits = [];
   }
   get legIndex() {
@@ -23,6 +27,14 @@ export class Race extends RaceClock {
   /** @param {{x:number,z:number}} position */
   track(position, now = performance.now()) {
     this.update(now);
+    if (this.state === GameState.RUNNING) {
+      this.distance += Math.hypot(
+        position.x - this.lastPosition.x,
+        position.z - this.lastPosition.z,
+      );
+    }
+    this.lastPosition.x = position.x;
+    this.lastPosition.z = position.z;
     if (this.state !== GameState.RUNNING) return;
     const control = this.splits.length + 1;
     const target = this.controls[control];
@@ -31,7 +43,17 @@ export class Race extends RaceClock {
     )
       return;
     const legTime = this.elapsed - (this.previous?.elapsed ?? 0);
-    this.splits.push({ control, elapsed: this.elapsed, legTime });
+    const from = this.centres[control - 1],
+      to = this.centres[control];
+    const line = Math.hypot(to.x - from.x, to.z - from.z);
+    this.splits.push({
+      control,
+      elapsed: this.elapsed,
+      legTime,
+      distance: this.distance,
+      line,
+    });
+    this.distance = 0;
     if (control === this.controls.length - 1) {
       this.finish(now);
       this.message = "Maalissa!";
