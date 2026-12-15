@@ -1,30 +1,68 @@
 <!doctype html>
-<html xmlns="http://www.w3.org/1999/xhtml">
+<html lang="fi">
   <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Impivaara</title>
     <link rel="icon" href="data:," />
-
-    <style>
-      html,
-      body {
-        width: 100%;
-        height: 100%;
-        padding: 0;
-        margin: 0;
-        overflow: hidden;
-      }
-
-      #renderCanvas {
-        width: 100%;
-        height: 100%;
-        display: block;
-        font-size: 0;
-      }
-    </style>
+    <link rel="stylesheet" href="/src/ui/menu.css" />
   </head>
-
   <body>
-    <canvas id="renderCanvas" touch-action="none"></canvas>
+    <main id="menu">
+      <canvas id="landscape" aria-hidden="true"></canvas>
+      <section aria-label="Päävalikko">
+        <div class="label">
+          <svg viewBox="0 0 32 32"><path d="M16 2 30 27H2Z" /></svg>Yösuunnistus
+        </div>
+        <h1>Impivaara</h1>
+        <div class="actions">
+          <button id="start">
+            ALOITA <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" /></svg>
+          </button>
+          <button id="help">
+            <svg viewBox="0 0 24 24">
+              <path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zM9 3v16m6-14v16" /></svg
+            >OHJEET
+          </button>
+          <button disabled>
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3q0 7 5 7m9-7h4q0 7-5 7m-4 2v6m-5 1h10"
+              /></svg
+            >TULOKSET <small>Tulossa</small>
+          </button>
+          <button disabled>
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="7" r="4" />
+              <path d="M4 21a8 7 0 0 1 16 0" /></svg
+            >KIRJAUDU <small>Tulossa</small>
+          </button>
+        </div>
+        <div role="status" id="status"></div>
+      </section>
+      <dialog aria-labelledby="title">
+        <h2 id="title">Suunnistusohjeet</h2>
+        <p>
+          Valitse ALOITA. Kun maasto on latautunut, viiden sekunnin lähtölaskenta alkaa.
+          Ajanotto käynnistyy GO!-merkistä.
+        </p>
+        <p>
+          <strong>Nuolinäppäimet</strong> liikuttavat suunnistajaa. Pidä hiiren painiketta
+          pohjassa ja vedä kääntääksesi katsetta ja otsalamppua.
+        </p>
+        <p>
+          Katso alas nähdäksesi kartan. Kolmio osoittaa lähdön, ympyrät rastit ja
+          kaksoisympyrä maalin. Seuraa violettia rataa.
+        </p>
+        <form method="dialog"><button>SULJE</button></form>
+      </dialog>
+    </main>
+    <canvas
+      id="renderCanvas"
+      hidden
+      tabindex="0"
+      aria-label="Impivaara – suunnistus"
+    ></canvas>
     <script type="module" src="/src/index.js"></script>
   </body>
 </html>

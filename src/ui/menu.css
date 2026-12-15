@@ -1,0 +1,214 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #06151d;
+  color: #faf8eb;
+  font-family: "Segoe UI", sans-serif;
+}
+canvas,
+main {
+  width: 100%;
+  height: 100%;
+  position: fixed;
+  inset: 0;
+}
+#renderCanvas {
+  touch-action: none;
+  outline: none;
+}
+main {
+  background: #102e40;
+  isolation: isolate;
+  overflow: auto;
+  display: flex;
+}
+[hidden] {
+  display: none;
+}
+#landscape {
+  z-index: -2;
+}
+main:before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(2, 13, 22, 0.92),
+    rgba(2, 15, 24, 0.66) 32%,
+    transparent 68%
+  );
+  z-index: -1;
+}
+section {
+  margin: auto 0 auto 9vw;
+  padding: 32px 0;
+}
+.label,
+button {
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  gap: 16px;
+}
+.label {
+  font-size: clamp(12px, 1.1vw, 17px);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #ff995d;
+}
+svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.label svg {
+  width: 31px;
+  height: 31px;
+  stroke-width: 2.6;
+}
+h1 {
+  font:
+    900 clamp(68px, 8.7vw, 154px)/1 "Arial Black",
+    Arial,
+    sans-serif;
+  letter-spacing: -0.06em;
+  text-transform: uppercase;
+  margin: 12px 0 clamp(32px, 6vh, 78px);
+  transform: scaleX(0.78);
+  transform-origin: left;
+}
+.actions {
+  width: clamp(305px, 26vw, 420px);
+}
+button {
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #d6f5ff30;
+  width: 100%;
+  height: clamp(50px, 7.5vh, 74px);
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  padding: 0 12px;
+  text-align: left;
+}
+button:disabled {
+  color: #b4c5cb;
+  cursor: default;
+}
+small {
+  margin-left: auto;
+  font:
+    500 13px "Segoe UI",
+    sans-serif;
+  letter-spacing: 0.02em;
+  color: #a0b7bf;
+}
+#start,
+form button {
+  background: #ff843e;
+  color: #131d20;
+  border-radius: 6px;
+  justify-content: space-between;
+  font-size: 19px;
+  padding: 0 24px;
+  border: 0;
+  margin-bottom: 12px;
+}
+#start svg {
+  stroke-width: 2.4;
+  width: 28px;
+  height: 28px;
+}
+#start:enabled:hover,
+form button:hover {
+  background: #ffab69;
+}
+#help:hover {
+  color: #ff995d;
+}
+button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 4px;
+}
+#status {
+  max-width: 320px;
+  margin-top: 12px;
+}
+dialog {
+  background: #102733;
+  color: #fff;
+  border: 1px solid #91b7c052;
+  border-radius: 12px;
+  width: min(90vw, 465px);
+  padding: 30px;
+  line-height: 1.55;
+}
+dialog::backdrop {
+  background: #010a12bc;
+}
+dialog h2 {
+  margin: 0;
+  color: #ff995d;
+}
+form button {
+  height: 48px;
+  justify-content: center;
+  margin: 24px 0 0;
+  font-size: 15px;
+}
+@media (max-width: 700px) {
+  section {
+    margin-left: 7vw;
+    width: 86vw;
+  }
+  h1 {
+    font-size: 15vw;
+  }
+  .actions {
+    width: min(100%, 330px);
+  }
+  main:before {
+    background: linear-gradient(90deg, #041521ed, #04152166);
+  }
+}
+@media (max-height: 520px) {
+  section {
+    padding: 12px 0;
+  }
+  h1 {
+    font-size: 52px;
+    margin: 4px 0 14px;
+  }
+  button {
+    height: 42px;
+  }
+}
+@media (orientation: portrait) {
+  section {
+    margin-top: 10vh;
+  }
+  button {
+    height: clamp(44px, 6.6vh, 60px);
+  }
+  h1 {
+    margin-bottom: 4vh;
+  }
+  main:before {
+    background: linear-gradient(
+      180deg,
+      #04152124,
+      #041521df 38%,
+      #041521d9 61%,
+      transparent 85%
+    );
+  }
+}
