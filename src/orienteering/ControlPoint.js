@@ -12,7 +12,7 @@ export async function loadControls(scene, terrain, course) {
   return course.flags.map(({ x, z }, i) => {
     const mesh = source.createInstance("flag" + i);
     mesh.scaling.scaleInPlace(0.3);
-    mesh.position = new Vector3(x, terrain.getY(x, z) + 0.7, z);
+    mesh.position = new Vector3(x, terrain.getY(x, z) + config.game.flagHeight, z);
     return { mesh, distance: config.terrain.size };
   });
 }

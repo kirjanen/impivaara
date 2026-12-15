@@ -31,25 +31,23 @@ export default class Course {
     controls[5] = this.findControlPoint(hm, waterLevel, onLand, x3, z1, x4, z2);
 
     this.controls = controls;
-    // The map circles mark boulders. Punch at the flags on their approach side.
+    // The map circles mark boulders. Only the finish flag faces the incoming runner.
     this.flags = controls.map((point, i) => {
-      if (i === 0 || i === controls.length - 1) return point;
+      if (i === 0) return point;
       const previous = controls[i - 1];
-      const angle = Math.atan2(previous.z - point.z, previous.x - point.x);
-      const height = hm.getY(point.x, point.z);
-      for (const offset of [0, 1, -1, 2, -2, 3, -3, 4]) {
-        const a = angle + (offset * Math.PI) / 4;
-        const x = point.x + Math.cos(a) * config.game.flagOffset;
-        const z = point.z + Math.sin(a) * config.game.flagOffset;
-        const y = hm.getY(x, z);
-        if (y > waterLevel && Math.abs(y - height) < 1) return { x, z };
-      }
-      return {
-        x: point.x + Math.cos(angle) * config.game.flagOffset,
-        z: point.z + Math.sin(angle) * config.game.flagOffset,
-      };
+      const dx = point.x - previous.x;
+      const dz = point.z - previous.z;
+      const side = i === controls.length - 1 ? -1 : 1;
+      const scale = (side * config.game.flagOffset) / Math.hypot(dx, dz);
+      return { x: point.x + dx * scale, z: point.z + dz * scale };
     });
-    this.clearings = [...controls, ...this.flags.slice(1, -1)];
+    // Place the runner behind K on the first leg's centre line.
+    const [k, first] = controls;
+    const dx = first.x - k.x,
+      dz = first.z - k.z;
+    const scale = 5 / Math.hypot(dx, dz);
+    this.start = { x: k.x - dx * scale, z: k.z - dz * scale };
+    this.clearings = [this.start, ...controls, ...this.flags.slice(1)];
   }
 
   /** @param {number} x @param {number} z @param {number} radius */

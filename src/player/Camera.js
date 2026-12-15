@@ -1,16 +1,18 @@
 import RunningInput from "./RunningInput.js";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
-import { Vector3 } from "@babylonjs/core/Maths/math";
+
 import { FxaaPostProcess } from "@babylonjs/core/PostProcesses/fxaaPostProcess";
-import { config } from "../config.js";
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {import("@babylonjs/core").Scene} scene
- * @param {{x:number,z:number}} start
+ * @param {import("@babylonjs/core").Vector3} eye
+ * @param {import("@babylonjs/core").Vector3} target
  */
-export default function createCamera(canvas, scene, start) {
-  const camera = new FreeCamera("camera1", new Vector3(start.x, 500, start.z), scene);
-  camera.setTarget(Vector3.Zero());
+export default function createCamera(canvas, scene, eye, target) {
+  const camera = new FreeCamera("camera1", eye, scene);
+  camera.setTarget(target);
+  // Keep the horizon level when pitch and yaw change after stride roll returns to zero.
+  camera.updateUpVectorFromRotation = true;
   camera.inputs.removeByType("FreeCameraKeyboardMoveInput");
   camera.inputs.add(new RunningInput());
   camera.keysUp.push("W".charCodeAt(0));
@@ -19,7 +21,7 @@ export default function createCamera(canvas, scene, start) {
   camera.keysRight.push("D".charCodeAt(0));
   camera.attachControl(canvas, true);
   camera.minZ = 0.5;
-  camera.speed = config.player.speed;
+  camera.speed = 0; // Movement unlocks when the race clock starts.
   new FxaaPostProcess("fxaa", 1, camera);
   return camera;
 }

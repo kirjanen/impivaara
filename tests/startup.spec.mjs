@@ -47,10 +47,51 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       null,
       { timeout: 35000 },
     );
+    await page.keyboard.down("w");
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))),
+        ),
+    );
+    const locked = await page.evaluate(() => {
+      const { player, map, race, course, scene } = window.__impivaara;
+      const { position, cameraDirection } = player.camera;
+      const [k, first] = course.controls;
+      const flag = scene.getMeshByName("flag0").position;
+      const toFlag = flag.subtract(position);
+      const dx = first.x - k.x,
+        dz = first.z - k.z;
+      const scale = 5 / Math.hypot(dx, dz);
+      return (
+        race.state === "countdown" &&
+        race.elapsed === 0 &&
+        flag.x === k.x &&
+        flag.z === k.z &&
+        Math.abs(toFlag.x - dx * scale) < 0.0001 &&
+        Math.abs(toFlag.z - dz * scale) < 0.0001 &&
+        player.groundHeight > player.ground.waterLevel &&
+        player.camera
+          .getTarget()
+          .subtract(position)
+          .normalize()
+          .subtract(toFlag.normalize())
+          .length() < 0.001 &&
+        race.distance === 0 &&
+        cameraDirection.length() === 0 &&
+        !map.mesh.isEnabled() &&
+        !map.marker?.isEnabled()
+      );
+    });
+    await page.keyboard.up("w");
+    expect(locked).toBe(true);
+    await expect(page.locator("#retire")).toBeHidden();
     await page.waitForFunction(
       () => {
         const game = window.__impivaara;
         return (
+          game.map.mesh.isEnabled() &&
+          game.player.camera.speed > 0 &&
           game.race.state === "running" &&
           game.ui.loadingDisplay.getControl().text === "GO!"
         );
@@ -89,7 +130,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
             forest.pebbles +
             game.course.controls.length +
             game.course.controls.length -
-            2,
+            1,
       };
     }, config.forest);
     expect(state).toEqual({
@@ -138,7 +179,14 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
           const i = Number(mesh.name.slice(11));
           const p = course.controls[i],
             flag = course.flags[i];
+          const previous = course.controls[i - 1];
+          const dx = x - previous.x,
+            dz = z - previous.z;
+          const projection = ((flag.x - x) * dx + (flag.z - z) * dz) / Math.hypot(dx, dz);
+          const expected =
+            i === course.controls.length - 1 ? -game.flagOffset : game.flagOffset;
           if (
+            Math.abs(projection - expected) < 0.001 &&
             x === p.x &&
             z === p.z &&
             Math.abs(Math.hypot(x - flag.x, z - flag.z) - game.flagOffset) < 0.001
@@ -192,8 +240,8 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     expect(layout.small).toBe(config.forest.rocks - layout.large);
     expect(layout.overlaps).toBe(0);
     expect(layout.flags).toBe(layout.count);
-    expect(layout.markers).toBe(layout.count - 2);
-    expect(layout.rocks).toBe(config.forest.rocks + layout.count - 2);
+    expect(layout.markers).toBe(layout.count - 1);
+    expect(layout.rocks).toBe(config.forest.rocks + layout.count - 1);
 
     // Draw isolated symbols so neighbouring rocks cannot affect the pixel check.
     const symbols = await page.evaluate(({ terrain, map, rocks }) => {
@@ -233,13 +281,52 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     );
     const pace = page.locator("#race-times strong").last();
     await expect(pace).toHaveText("—");
+    const restingDistance = await page.evaluate(() => window.__impivaara.map.translate.z);
+    expect(restingDistance).toBeCloseTo(config.map.restingDistance);
     await page.keyboard.down("w");
     try {
+      await page.waitForFunction(() => {
+        const { player, map } = window.__impivaara;
+        return (
+          map.translate.z > 1.0 &&
+          Math.abs(player.camera.rotation.z) > 0.001 &&
+          Math.abs(map.mesh.rotation.z - player.camera.rotation.y) > 0.001
+        );
+      });
       await expect(pace).toHaveText(/^\d+:\d\d$/);
     } finally {
       await page.keyboard.up("w");
     }
     await expect(pace).toHaveText("—");
+    await page.waitForFunction(() => {
+      const { player, map } = window.__impivaara;
+      return (
+        player.camera.rotation.z === 0 && map.mesh.rotation.z === player.camera.rotation.y
+      );
+    });
+    await page.waitForFunction(
+      (rest) => Math.abs(window.__impivaara.map.translate.z - rest) < 0.005,
+      restingDistance,
+    );
+    // Stop while looking down, turn in place and raise the view to the horizon.
+    const horizon = await page.evaluate(() => {
+      const camera = window.__impivaara.player.camera;
+      const original = camera.rotation.clone();
+      camera.rotation.set(1.35, original.y, 0.02);
+      camera.getViewMatrix();
+      camera.rotation.z = 0;
+      camera.getViewMatrix();
+      camera.rotation.y += Math.PI / 2;
+      camera.getViewMatrix();
+      camera.rotation.x = 0;
+      const view = camera.getViewMatrix().m;
+      const vertical = [view[4], view[5]];
+      camera.rotation.copyFrom(original);
+      camera.getViewMatrix();
+      return vertical;
+    });
+    expect(horizon[0]).toBeCloseTo(0, 4);
+    expect(horizon[1]).toBeCloseTo(1, 4);
     // Measure movement relative to the camera heading on the random course.
     for (const [key, forward, right] of [
       ["w", 1, 0],
@@ -322,6 +409,14 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       if (i < finish) {
         await expect(punch).toHaveText("✓ Rasti " + i + " leimattu");
         await expect(punch).toBeVisible();
+        const centered = await punch.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return (
+            Math.abs(rect.left + rect.width / 2 - innerWidth / 2) < 1 &&
+            Math.abs(rect.top + rect.height / 2 - innerHeight / 2) < 1
+          );
+        });
+        expect(centered).toBe(true);
         if (i === 1) await expect(punch).toBeHidden();
       } else await expect(punch).toBeHidden();
       const leg = await page.evaluate(() => window.__impivaara.race.previous.legTime);
@@ -382,6 +477,25 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await page.locator("#start").click();
     await expect(page.locator("#renderCanvas")).toBeVisible({ timeout: 15000 });
     await expect(page.locator("#race-times")).toHaveCount(1);
+    const retire = page.getByRole("button", { name: "Keskeytä" });
+    await expect(retire).toBeVisible({ timeout: 20000 });
+    await visit(1);
+    await expect(page.locator("#race-times output")).toBeVisible();
+    await page.evaluate(() => {
+      const { player } = window.__impivaara;
+      player.camera.position.x += 10;
+      player.ground.x += 10;
+    });
+    await page.waitForFunction(() => window.__impivaara.race.distance >= 9.9);
+    await retire.click();
+    await expect(results).toContainText("Keskeytetty");
+    await expect(results.locator("tbody th")).toHaveText(["K–1", "1–keskeytys"]);
+    await expect(results.locator("tbody tr").last().locator("td").nth(3)).toHaveText(
+      "10",
+    );
+    await expect(results.locator("#race-summary dd").last()).toHaveText("10 m");
+    await results.getByRole("button").click();
+    await expect(page.locator("#start")).toBeVisible();
     for (const asset of [
       "/mesh/meshs.babylon",
       "/mesh/lippu2.babylon",

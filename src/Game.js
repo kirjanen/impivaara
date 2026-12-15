@@ -39,8 +39,15 @@ class Game {
 
     this.map = new Map(scene, this.terrain, this.course);
 
+    this.map.mesh.setEnabled(false);
     createWater(scene, this.skybox, this.ribbon);
-    this.player = new Player(canvas, scene, this.terrain, this.course.controls[0]);
+    const k = this.course.flags[0];
+    const target = new Vector3(
+      k.x,
+      this.terrain.getY(k.x, k.z) + config.game.flagHeight,
+      k.z,
+    );
+    this.player = new Player(canvas, scene, this.terrain, this.course.start, target);
 
     this.ui = new Hud();
     scene.registerBeforeRender(() => this.update());
@@ -49,9 +56,20 @@ class Game {
     this.player.update();
     this.limitDistances();
     const { camera } = this.player;
+    const awaitingStart = this.race.state === GameState.COUNTDOWN;
     this.race.track(camera.position);
+    if (awaitingStart && this.race.state === GameState.RUNNING) {
+      camera.speed = config.player.speed;
+      this.map.mesh.setEnabled(true);
+      this.ui.retire.hidden = false;
+    }
     const i = this.race.legIndex;
-    this.map.move(camera, this.course.controls[i], this.course.controls[i + 1]);
+    this.map.move(
+      camera,
+      this.course.controls[i],
+      this.course.controls[i + 1],
+      this.player.stride,
+    );
     this.ui.update(this.engine, camera.position, this.race, this.player.pace.seconds);
   }
   async loadEnvironment() {
@@ -79,16 +97,25 @@ class Game {
   /** @param {()=>void} returnToMenu */
   start(returnToMenu) {
     void this.loadEnvironment();
+    const endRace = () => {
+      this.engine.stopRenderLoop();
+      this.player.camera.detachControl();
+      this.ui.retire.remove();
+      const results = () => {
+        this.ui.clockDisplay.panel.remove();
+        showResults(this.race, returnToMenu);
+      };
+      if (this.race.state === GameState.FINISHED) window.setTimeout(results, 1800);
+      else results();
+    };
+    this.ui.retire.addEventListener("click", () => {
+      if (this.race.state !== GameState.RUNNING) return;
+      this.race.retire();
+      endRace();
+    });
     this.engine.runRenderLoop(() => {
       this.scene.render();
-      if (this.race.state === GameState.FINISHED) {
-        this.engine.stopRenderLoop();
-        this.player.camera.detachControl();
-        window.setTimeout(() => {
-          this.ui.clockDisplay.panel.remove();
-          showResults(this.race, returnToMenu);
-        }, 1800);
-      }
+      if (this.race.state === GameState.FINISHED) endRace();
     });
   }
 }

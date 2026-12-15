@@ -74,3 +74,19 @@ test("leg distances follow the route while lines use map centres", () => {
     [80, 80],
   ]);
 });
+
+test("retiring before the first punch freezes the partial leg without a finish", () => {
+  const race = new Race([
+    { x: 0, z: 0 },
+    { x: 50, z: 0 },
+    { x: 100, z: 0 },
+  ]);
+  race.countdown(0);
+  race.track({ x: 3, z: 4 }, race.startTime + 1000);
+  race.retire(race.startTime + 1500);
+  race.track({ x: 50, z: 0 }, race.startTime + 2000);
+  expect(race.state).toBe(GameState.RETIRED);
+  expect(race.currentTime).toBe(1500);
+  expect(race.distance).toBe(5);
+  expect(race.splits).toHaveLength(0);
+});

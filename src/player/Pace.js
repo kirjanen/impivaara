@@ -15,8 +15,8 @@ export function speedFactor(degrees) {
 export function runningFactor(degrees, sideways, forward) {
   const pitch = speedFactor(degrees);
   const tolerance = Math.hypot(sideways, forward) * 0.0001;
-  if (Math.abs(sideways) <= tolerance) return pitch;
-  return pitch * (Math.abs(forward) <= tolerance ? 0.3 : 0.7);
+  if (forward <= tolerance) return pitch * 0.3;
+  return Math.abs(sideways) <= tolerance ? pitch : pitch * 0.7;
 }
 
 // Measure horizontal travel in metres, averaging over half a second.

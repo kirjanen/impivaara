@@ -4,6 +4,7 @@ export const GameState = Object.freeze({
   COUNTDOWN: "countdown",
   RUNNING: "running",
   PAUSED: "paused",
+  RETIRED: "retired",
   FINISHED: "finished",
   ERROR: "error",
 });
@@ -41,6 +42,12 @@ export class RaceClock {
     this.startTime = now - this.elapsed;
     this.state = GameState.RUNNING;
     this.update(now);
+  }
+  retire(now = performance.now()) {
+    if (this.state !== GameState.RUNNING) return;
+    this.update(now);
+    this.state = GameState.RETIRED;
+    this.message = "Keskeytetty";
   }
   finish(now = performance.now()) {
     if (this.state !== GameState.RUNNING) return;

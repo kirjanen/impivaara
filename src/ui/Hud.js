@@ -11,6 +11,12 @@ export default class Hud {
     this.loadingDisplay = new LoadingDisplay();
     this.clockDisplay = new ClockDisplay();
 
+    this.retire = document.createElement("button");
+    this.retire.id = "retire";
+    this.retire.textContent = "Keskeytä";
+    this.retire.hidden = true;
+    document.body.append(this.retire);
+
     // Näytöt
     const advancedTexture = AdvancedDynamicTexture.CreateFullscreenUI("myUI");
     advancedTexture.addControl(this.fpsDisplay.getControl());

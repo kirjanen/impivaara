@@ -1,8 +1,8 @@
 #race-times {
   position: fixed;
   top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
+  inset-inline: 0;
+  margin-inline: auto;
   width: min(560px, 96vw);
   pointer-events: none;
   user-select: none;
@@ -55,16 +55,36 @@
 }
 
 #race-times output {
-  position: absolute;
-  top: calc(100% + 12px);
+  position: fixed;
+  top: 50%;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   white-space: nowrap;
-  padding: 9px 18px;
+  font-size: clamp(20px, 2.5vw, 28px);
+  padding: 12px 24px;
   border-radius: 20px;
   background: #073a30;
   border: 1px solid #65dfa9;
   color: #dcffed;
   font-weight: 700;
   box-shadow: 0 3px 12px #0005;
+}
+
+#retire {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  width: auto;
+  height: 42px;
+  padding: 0 18px;
+  background: #03111ae0;
+  border: 1px solid #ffffff50;
+  border-radius: 8px;
+  font-size: 14px;
+  letter-spacing: 0.03em;
+}
+#retire:hover,
+#retire:focus-visible {
+  border-color: #ff995d;
+  color: #ff995d;
 }

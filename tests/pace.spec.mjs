@@ -1,3 +1,4 @@
+import { Stride } from "../src/player/Stride.js";
 import { test, expect } from "@playwright/test";
 import { speedFactor, runningFactor, Pace } from "../src/player/Pace.js";
 
@@ -27,14 +28,50 @@ test("Pace uses distance along the route, ignoring height and showing idle", () 
   expect(meter.seconds).toBeNull();
 });
 
-test("sideways and diagonal movement multiply the pitch factor", () => {
+test("backward, sideways and diagonal movement multiply the pitch factor", () => {
+  expect(runningFactor(35, 1e-8, 1)).toBeCloseTo(1);
+  expect(runningFactor(35, 1e-8, -1)).toBeCloseTo(0.3);
+  expect(runningFactor(70, 0, -1)).toBeCloseTo(0.15);
   for (const sign of [-1, 1]) {
-    expect(runningFactor(35, 1e-8, sign)).toBeCloseTo(1);
     expect(runningFactor(35, sign, 1e-8)).toBeCloseTo(0.3);
     expect(runningFactor(70, sign, 0)).toBeCloseTo(0.15);
-    for (const forward of [-1, 1]) {
-      expect(runningFactor(35, sign, forward)).toBeCloseTo(0.7);
-      expect(runningFactor(70, sign, forward)).toBeCloseTo(0.35);
-    }
+    expect(runningFactor(35, sign, 1)).toBeCloseTo(0.7);
+    expect(runningFactor(70, sign, 1)).toBeCloseTo(0.35);
+    expect(runningFactor(35, sign, -1)).toBeCloseTo(0.3);
+    expect(runningFactor(70, sign, -1)).toBeCloseTo(0.15);
   }
+});
+
+test("faster travel increases stride frequency and amplitude, stopping clears motion", () => {
+  function sample(speed) {
+    const stride = new Stride();
+    let peaks = 0,
+      bounce = 0,
+      roll = 0,
+      side = 0;
+    for (let i = 0; i < 240; i++) {
+      const previous = stride.bounce;
+      stride.update(speed / 60, 1000 / 60);
+      if (previous < 0 && stride.bounce >= 0) peaks++;
+      bounce = Math.max(bounce, stride.bounce);
+      roll = Math.max(roll, stride.roll);
+      side = Math.max(side, stride.mapSide);
+    }
+    stride.update(0, 16);
+    for (const offset of [
+      stride.bounce,
+      stride.roll,
+      stride.mapSide,
+      stride.mapLift,
+      stride.mapTilt,
+    ])
+      expect(Math.abs(offset)).toBe(0);
+    return [peaks, bounce, roll, side];
+  }
+  const slow = sample(5),
+    fast = sample(18);
+  slow.forEach((value, i) => {
+    expect(value).toBeGreaterThan(0);
+    expect(fast[i]).toBeGreaterThan(value);
+  });
 });

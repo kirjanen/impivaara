@@ -18,7 +18,7 @@ export default class Map {
     const ctx = texture.getContext();
     const paperMaterial = new StandardMaterial("paperiPinta", scene);
     this.waterLevel = config.terrain.waterLevel;
-    this.translate = new Vector3(0, 0, 1.0);
+    this.translate = new Vector3(0, 0, config.map.restingDistance);
     this.paperSize = config.map.paperSize;
     paperMaterial.bumpTexture = new Texture("10922-normal.jpg", scene);
     paperMaterial.diffuseTexture = texture;
@@ -251,8 +251,9 @@ export default class Map {
    * @param {import("@babylonjs/core").FreeCamera} camera
    * @param {{x:number,z:number}} control1
    * @param {{x:number,z:number}} control2
+   * @param {import("../player/Stride.js").Stride} stride
    */
-  move(camera, control1, control2) {
+  move(camera, control1, control2, stride) {
     if (this.marker) {
       const { x, z } = camera.position;
       const size = config.terrain.size;
@@ -271,12 +272,19 @@ export default class Map {
     const kx = this.paperSize / 2 - (this.paperSize * mx) / config.terrain.size;
     const kz = this.paperSize / 2 - (this.paperSize * mz) / config.terrain.size;
 
-    this.mesh.position.x = camera.position.x + kx;
-    this.mesh.position.y = camera.position.y;
-    this.mesh.position.z = camera.position.z + kz;
-    this.mesh.rotation.z = camera.rotation.y; // Kartta pysyy suunnattuna
+    const yaw = camera.rotation.y;
+    this.mesh.rotation.set(Math.PI / 2.5, yaw, yaw + stride.mapTilt);
+    this.mesh.position.set(
+      camera.position.x + kx + Math.cos(yaw) * stride.mapSide,
+      camera.position.y + stride.mapLift,
+      camera.position.z + kz - Math.sin(yaw) * stride.mapSide,
+    );
+    const { restingDistance, runningDistance } = config.map;
+    const target =
+      restingDistance + (runningDistance - restingDistance) * stride.intensity;
+    // Ease the paper back towards the eyes even after the last step has stopped.
+    const blend = 1 - Math.exp(-camera.getEngine().getDeltaTime() / 180);
+    this.translate.z += (target - this.translate.z) * blend;
     this.mesh.locallyTranslate(this.translate);
-    this.mesh.rotation.x = Math.PI / 2.5;
-    this.mesh.rotation.y = camera.rotation.y; // Kartta pysyy edessä
   }
 }

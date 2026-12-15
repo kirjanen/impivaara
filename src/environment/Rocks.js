@@ -47,7 +47,7 @@ export async function loadRocks(scene, terrain, course) {
   ]);
   const rocks = [...small, ...large, ...pebbles];
 
-  for (const [index, { x, z }] of course.controls.slice(1, -1).entries()) {
+  for (const [index, { x, z }] of course.controls.slice(1).entries()) {
     const mesh = source.createInstance("controlRock" + (index + 1));
     mesh.position.set(x, terrain.getY(x, z) + 0.45, z);
     mesh.rotation.y = index * 1.7;
