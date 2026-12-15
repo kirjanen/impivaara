@@ -33,11 +33,20 @@ export default class ClockDisplay {
     this.total = column("Kokonaisaika");
     this.current = column("Nykyinen väli");
     this.previous = column("Edellinen väli");
-    this.panel.append(this.total.cell, this.current.cell, this.previous.cell);
+    this.pace = column("min/km");
+    this.panel.append(
+      this.total.cell,
+      this.current.cell,
+      this.previous.cell,
+      this.pace.cell,
+    );
     document.body.append(this.panel);
   }
-  /** @param {import("../orienteering/Race.js").Race} race */
-  update(race) {
+  /** @param {import("../orienteering/Race.js").Race} race
+   * @param {number|null} pace */
+  update(race, pace) {
+    const reading = pace === null ? "—" : Math.floor(pace / 60) + ":" + pad(pace % 60);
+    if (this.pace.value.textContent !== reading) this.pace.value.textContent = reading;
     const tick = Math.floor(race.elapsed / 10);
     if (this.shownTime === tick && this.shownSplits === race.splits.length) return;
     this.shownTime = tick;

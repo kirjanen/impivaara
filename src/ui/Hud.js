@@ -21,8 +21,9 @@ export default class Hud {
    * @param {import("@babylonjs/core").Engine} engine
    * @param {import("@babylonjs/core").Vector3} position
    * @param {import("../orienteering/Race.js").Race} race
+   * @param {number|null} pace
    */
-  update(engine, position, race) {
+  update(engine, position, race, pace) {
     this.fpsDisplay.updateFps(engine);
     this.posDisplay.updatePos(position.x, position.y, position.z);
     this.loadingDisplay.setText(race.message);
@@ -31,6 +32,6 @@ export default class Hud {
         (state) => state === race.state,
       )
     )
-      this.clockDisplay.update(race);
+      this.clockDisplay.update(race, race.state === GameState.RUNNING ? pace : null);
   }
 }

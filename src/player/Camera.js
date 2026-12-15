@@ -1,3 +1,4 @@
+import RunningInput from "./RunningInput.js";
 import { FreeCamera } from "@babylonjs/core/Cameras/freeCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math";
 import { FxaaPostProcess } from "@babylonjs/core/PostProcesses/fxaaPostProcess";
@@ -10,6 +11,8 @@ import { config } from "../config.js";
 export default function createCamera(canvas, scene, start) {
   const camera = new FreeCamera("camera1", new Vector3(start.x, 500, start.z), scene);
   camera.setTarget(Vector3.Zero());
+  camera.inputs.removeByType("FreeCameraKeyboardMoveInput");
+  camera.inputs.add(new RunningInput());
   camera.keysUp.push("W".charCodeAt(0));
   camera.keysLeft.push("A".charCodeAt(0));
   camera.keysDown.push("S".charCodeAt(0));

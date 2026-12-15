@@ -30,7 +30,7 @@ class Game {
     this.terrain = new Terrain();
     this.course = new Course(this.terrain.hm, config.terrain.waterLevel);
 
-    this.race = new Race(this.course.controls);
+    this.race = new Race(this.course.flags);
     const ribbon = this.terrain.createRibbon(scene);
     ribbon.material = createTerrainMaterial(scene);
     this.ribbon = ribbon;
@@ -50,17 +50,18 @@ class Game {
     this.race.track(camera.position);
     const i = this.race.legIndex;
     this.map.move(camera, this.course.controls[i], this.course.controls[i + 1]);
-    this.ui.update(this.engine, camera.position, this.race);
+    this.ui.update(this.engine, camera.position, this.race, this.player.pace.seconds);
   }
   async loadEnvironment() {
     const { scene, terrain, course } = this;
     try {
-      const groups = await Promise.all([
-        loadForest(scene, terrain),
-        loadRocks(scene, terrain),
+      const [trees, rocks, flags] = await Promise.all([
+        loadForest(scene, terrain, course),
+        loadRocks(scene, terrain, course),
         loadControls(scene, terrain, course),
       ]);
-      this.instances = groups.flat();
+      this.instances = [...trees, ...rocks, ...flags];
+      this.map.drawRocks(rocks);
       this.race.countdown();
     } catch (error) {
       this.race.fail(error instanceof Error ? error.message : "Loading failed");

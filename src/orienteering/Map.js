@@ -14,6 +14,7 @@ export default class Map {
   constructor(scene, terrain, course) {
     const reso = config.map.resolution;
     const texture = new DynamicTexture("paperiTexture", reso, scene);
+    this.paperTexture = texture;
     const ctx = texture.getContext();
     const paperMaterial = new StandardMaterial("paperiPinta", scene);
     this.waterLevel = config.terrain.waterLevel;
@@ -32,12 +33,33 @@ export default class Map {
     mapMesh.material = paperMaterial;
 
     this.draw(ctx, reso, terrain, course);
-    texture.update();
-
     this.mesh = mapMesh;
     this.marker = config.map.showPlayer ? this.createMarker(scene) : null;
   }
 
+  /** Finish the paper texture once the actual rock locations are known.
+   * @param {{mesh:import("@babylonjs/core").InstancedMesh}[]} rocks */
+  drawRocks(rocks) {
+    const ctx = this.paperTexture.getContext();
+    const scale = config.map.resolution / config.terrain.size;
+    ctx.fillStyle = "#101416";
+    for (const { mesh } of rocks) {
+      if (mesh.scaling.x <= config.rocks.pebbleMax) continue;
+      const { x, z } = mesh.position;
+      const { small, large } = config.map.rockRadius;
+      const radius = mesh.scaling.x >= config.rocks.largeScale ? large : small;
+      ctx.beginPath();
+      ctx.arc(
+        x * scale,
+        config.map.resolution - z * scale,
+        radius * scale,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+    this.paperTexture.update();
+  }
   /** @param {import("@babylonjs/core").Scene} scene */
   createMarker(scene) {
     // Keep the marker on the paper without redrawing the entire terrain texture.

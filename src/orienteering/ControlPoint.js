@@ -9,7 +9,7 @@ import { config } from "../config.js";
 export async function loadControls(scene, terrain, course) {
   const source = await loadModel(scene, "lippu2.babylon", "Cylinder");
   if (source.material) source.material.backFaceCulling = false;
-  return course.controls.map(({ x, z }, i) => {
+  return course.flags.map(({ x, z }, i) => {
     const mesh = source.createInstance("flag" + i);
     mesh.scaling.scaleInPlace(0.3);
     mesh.position = new Vector3(x, terrain.getY(x, z) + 0.7, z);

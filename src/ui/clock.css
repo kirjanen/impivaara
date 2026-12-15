@@ -3,7 +3,7 @@
   top: 20px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(440px, 96vw);
+  width: min(560px, 96vw);
   pointer-events: none;
   user-select: none;
   background: rgba(3, 17, 26, 0.88);
@@ -15,7 +15,7 @@
 }
 #race-times:not([hidden]) {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, 1fr) 0.8fr;
 }
 #race-times div + div {
   border-left: 1px solid #ffffff33;
@@ -39,4 +39,17 @@
 }
 #race-times div:nth-child(2) strong {
   color: #ff995d;
+}
+
+#race-times div:last-child span {
+  text-transform: none;
+}
+@media (max-width: 480px) {
+  #race-times strong {
+    font-size: 3.85vw;
+  }
+  #race-times span {
+    font-size: 2.55vw;
+    letter-spacing: 0;
+  }
 }

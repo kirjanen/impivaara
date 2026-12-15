@@ -83,7 +83,13 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
         course: game.course.controls.length > 1,
         models:
           game.instances.length ===
-          forest.pines + forest.spruces + forest.rocks + game.course.controls.length,
+          forest.pines +
+            forest.spruces +
+            forest.rocks +
+            forest.pebbles +
+            game.course.controls.length +
+            game.course.controls.length -
+            2,
       };
     }, config.forest);
     expect(state).toEqual({
@@ -93,6 +99,147 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       course: true,
       models: true,
     });
+
+    // Each map dot represents one boulder, never the old three-rock asset.
+    const singleBoulders = await page.evaluate(() => {
+      const { instances } = window.__impivaara;
+      const control = instances.find(({ mesh }) => mesh.name === "controlRock1");
+      const rocks = instances.filter(({ mesh }) => mesh.name.startsWith("rock"));
+      return (
+        rocks.length === 0 ||
+        (control?.mesh.sourceMesh.name === "singleBoulder" &&
+          control.mesh.scaling.x === 1 &&
+          rocks.every(({ mesh }) => mesh.sourceMesh === control.mesh.sourceMesh))
+      );
+    });
+    expect(singleBoulders).toBe(true);
+    const layout = await page.evaluate(({ game, terrain, map, rocks }) => {
+      const { instances, course, map: paper } = window.__impivaara;
+      const ctx = paper.paperTexture.getContext();
+      const pixels = ctx.getImageData(0, 0, map.resolution, map.resolution).data;
+      const scale = map.resolution / terrain.size;
+      const result = {
+        markers: 0,
+        large: 0,
+        small: 0,
+        pebbles: 0,
+        rocks: 0,
+        overlaps: 0,
+        flags: 0,
+      };
+      for (const { mesh } of instances) {
+        const { x, z } = mesh.position;
+        if (mesh.name.startsWith("flag")) {
+          const flag = course.flags[Number(mesh.name.slice(4))];
+          if (x === flag.x && z === flag.z) result.flags++;
+          continue;
+        }
+        if (mesh.name.startsWith("controlRock")) {
+          const i = Number(mesh.name.slice(11));
+          const p = course.controls[i],
+            flag = course.flags[i];
+          if (
+            x === p.x &&
+            z === p.z &&
+            Math.abs(Math.hypot(x - flag.x, z - flag.z) - game.flagOffset) < 0.001
+          )
+            result.markers++;
+        } else {
+          const { minimum, maximum } = mesh.getBoundingInfo().boundingBox;
+          const radius = Math.hypot(
+            Math.max(-minimum.x, maximum.x) * mesh.scaling.x,
+            Math.max(-minimum.z, maximum.z) * mesh.scaling.z,
+          );
+          if (
+            course.flags.some(
+              (flag) => Math.hypot(flag.x - x, flag.z - z) < game.flagClearance + radius,
+            )
+          )
+            result.overlaps++;
+        }
+        if (
+          mesh.name.startsWith("rock") &&
+          (mesh.scaling.x < rocks.minScale || mesh.scaling.x > rocks.maxScale)
+        )
+          throw new Error("Rock scale outside configured range");
+        if (mesh.name.startsWith("pebble")) {
+          if (mesh.scaling.x < rocks.pebbleMin || mesh.scaling.x > rocks.pebbleMax)
+            throw new Error("Unexpected pebble size");
+          result.pebbles++;
+        }
+        if (mesh.name.startsWith("rock")) {
+          if (mesh.scaling.x >= rocks.largeScale) result.large++;
+          else result.small++;
+        }
+        if (mesh.name.toLowerCase().includes("rock")) {
+          const px = Math.floor(x * scale),
+            py = Math.floor(map.resolution - z * scale);
+          const offset = 4 * (py * map.resolution + px);
+          if (
+            pixels[offset] === 16 &&
+            pixels[offset + 1] === 20 &&
+            pixels[offset + 2] === 22
+          )
+            result.rocks++;
+        }
+      }
+      return { ...result, count: course.controls.length };
+    }, config);
+    expect(layout.pebbles).toBe(config.forest.pebbles);
+    expect(layout.large).toBe(
+      Math.round(config.forest.rocks * config.rocks.largeFraction),
+    );
+    expect(layout.small).toBe(config.forest.rocks - layout.large);
+    expect(layout.overlaps).toBe(0);
+    expect(layout.flags).toBe(layout.count);
+    expect(layout.markers).toBe(layout.count - 2);
+    expect(layout.rocks).toBe(config.forest.rocks + layout.count - 2);
+
+    // Draw isolated symbols so neighbouring rocks cannot affect the pixel check.
+    const symbols = await page.evaluate(({ terrain, map, rocks }) => {
+      const paper = window.__impivaara.map;
+      const canvas = document.createElement("canvas");
+      canvas.width = 384;
+      canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+      const scale = map.resolution / terrain.size;
+      const sizes = [
+        rocks.pebbleMin,
+        rocks.pebbleMax,
+        1,
+        rocks.largeScale - 0.01,
+        rocks.largeScale,
+        rocks.maxScale,
+      ];
+      paper.drawRocks.call(
+        { paperTexture: { getContext: () => ctx, update() {} } },
+        sizes.map((x, i) => ({
+          mesh: {
+            scaling: { x },
+            position: { x: (32 + i * 64) / scale, z: terrain.size - 64 / scale },
+          },
+        })),
+      );
+      return sizes.map((_, i) => {
+        const pixels = ctx.getImageData(i * 64, 64, 64, 1).data;
+        return pixels.filter((v, j) => j % 4 === 3 && v > 127).length;
+      });
+    }, config);
+    const { small, large } = config.map.rockRadius;
+    expect(symbols).toEqual(
+      [0, 0, small, small, large, large].map((r) =>
+        Math.round((2 * r * config.map.resolution) / config.terrain.size),
+      ),
+    );
+    const pace = page.locator("#race-times strong").last();
+    await expect(pace).toHaveText("—");
+    await page.keyboard.down("w");
+    try {
+      await expect(pace).toHaveText(/^\d+:\d\d$/);
+    } finally {
+      await page.keyboard.up("w");
+    }
+    await expect(pace).toHaveText("—");
     // Measure movement relative to the camera heading on the random course.
     for (const [key, forward, right] of [
       ["w", 1, 0],
@@ -136,9 +283,10 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     const visit = async (index) =>
       page.evaluate((i) => {
         const game = window.__impivaara;
-        const { x, z } = game.course.controls[i];
+        const { x, z } = game.course.flags[i];
         const camera = game.player.camera;
         camera.cameraDirection.setAll(0);
+        Object.assign(game.player.ground, { x, z });
         camera.position.x = x;
         camera.position.z = z;
       }, index);

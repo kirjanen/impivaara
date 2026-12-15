@@ -1,30 +1,44 @@
 import { Axis, Space, Vector3 } from "@babylonjs/core/Maths/math";
 import { loadModel } from "../assets/ModelLoader.js";
 import { config } from "../config.js";
-/** @param {import("../terrain/Terrain.js").default} terrain */
-function landPosition(terrain) {
+/** @param {import("../terrain/Terrain.js").default} terrain
+ * @param {import("../orienteering/Course.js").default} course
+ * @param {number} radius */
+function landPosition(terrain, course, radius) {
   const { size, waterLevel, minLandHeight } = config.terrain;
   for (let attempt = 0; attempt < 10000; attempt++) {
     const x = size * Math.random(),
       z = size * Math.random(),
       y = terrain.getY(x, z);
-    if (y > waterLevel + minLandHeight) return new Vector3(x, y, z);
+    if (y > waterLevel + minLandHeight && course.isClear(x, z, radius))
+      return new Vector3(x, y, z);
   }
   throw new Error("Maastosta ei löytynyt kuivaa sijoituspaikkaa.");
 }
 /**
  * @param {import("@babylonjs/core").Scene} scene
  * @param {import("../terrain/Terrain.js").default} terrain
- * @param {{mesh:string,name:string,count:number,offset:number,distance:number}} spec
+ * @param {import("../orienteering/Course.js").default} course
+ * @param {{mesh:string | import("@babylonjs/core").Mesh,name:string,count:number,offset:number,distance:number,minScale?:number,maxScale?:number}} spec
  */
-export async function scatter(scene, terrain, spec) {
-  const source = await loadModel(scene, "meshs.babylon", spec.mesh);
+export async function scatter(scene, terrain, course, spec) {
+  const source =
+    typeof spec.mesh === "string"
+      ? await loadModel(scene, "meshs.babylon", spec.mesh)
+      : spec.mesh;
+  // Enclose the entire rotated footprint, including off-centre geometry.
+  const { minimum, maximum } = source.getBoundingInfo().boundingBox;
+  const radius = Math.hypot(
+    Math.max(-minimum.x, maximum.x) * source.scaling.x,
+    Math.max(-minimum.z, maximum.z) * source.scaling.z,
+  );
+  const { minScale = 0.3, maxScale = 2 } = spec;
   return Array.from({ length: spec.count }, (_, i) => {
     const mesh = source.createInstance(spec.name + i);
-    const scale = 0.3 + 1.7 * Math.random();
+    const scale = minScale + (maxScale - minScale) * Math.random();
     mesh.scaling.scaleInPlace(scale);
     mesh.rotate(Axis.Y, 2 * Math.PI * Math.random(), Space.WORLD);
-    mesh.position = landPosition(terrain);
+    mesh.position = landPosition(terrain, course, radius * scale);
     mesh.position.y += spec.offset * scale;
     return { mesh, distance: 2 * spec.distance * scale };
   });
