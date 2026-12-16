@@ -35,7 +35,7 @@ class Game {
 
     this.race = new Race(this.course.flags, this.course.controls);
     const ribbon = this.terrain.createRibbon(scene);
-    ribbon.material = createTerrainMaterial(scene);
+    ribbon.isVisible = false;
     this.ribbon = ribbon;
 
     this.map = new Map(scene, this.terrain, this.course);
@@ -81,6 +81,8 @@ class Game {
         loadRocks(scene, terrain, course),
         loadControls(scene, terrain, course),
       ]);
+      this.ribbon.material = createTerrainMaterial(scene, terrain.hm, trees);
+      this.ribbon.isVisible = true;
       this.instances = [...trees, ...rocks, ...flags];
       this.map.drawRocks(rocks);
       this.race.countdown();

@@ -570,7 +570,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await checkRoute("Keskeytyskohta");
     for (const asset of [
       "/mesh/lippu2.babylon",
-      "/nurmi5.jpg",
+      "/sammal.jpeg",
       "/nurmi7.jpg",
       "/10922-normal.jpg",
     ]) {
