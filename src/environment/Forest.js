@@ -28,5 +28,11 @@ export async function loadForest(scene, terrain, course) {
       distance: 110,
     }),
   ]);
+  // The lowest branches start at 5.3 model units. Leave a short trunk on small pines.
+  for (const { mesh } of pines) {
+    const scale = mesh.scaling.y;
+    const growth = (scale - sizes.minScale) / (sizes.maxScale - sizes.minScale);
+    mesh.position.y -= 5 * (1 - growth) * scale;
+  }
   return [...pines, ...spruces];
 }

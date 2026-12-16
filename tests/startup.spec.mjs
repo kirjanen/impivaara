@@ -199,6 +199,13 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
             mesh.material.needAlphaBlending()
           )
             throw new Error("Conifers must cut out transparent gaps between needles");
+          const scale = mesh.scaling.y;
+          const depth = (window.__impivaara.terrain.getY(x, z) - mesh.position.y) / scale;
+          const expectedDepth = mesh.name.startsWith("pine")
+            ? (5 * (4 - scale)) / (4 - 1.15)
+            : 0;
+          if (Math.abs(depth - expectedDepth) > 0.0001)
+            throw new Error("Unexpected tree planting depth");
           const budget = mesh.name.startsWith("pine") ? 242 : 566;
           if (mesh.scaling.y < 1.15 || mesh.scaling.y > 4)
             throw new Error("Unexpected tree scale");
