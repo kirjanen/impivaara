@@ -14,19 +14,30 @@ element("help").addEventListener("click", () => help.showModal());
 const background = /** @type {HTMLCanvasElement} */ (element("landscape"));
 const redraw = () => drawLandscape(background);
 window.addEventListener("resize", redraw);
+async function exitGameFullscreen() {
+  if (document.fullscreenElement === document.documentElement) {
+    await document.exitFullscreen().catch(() => {});
+  }
+}
+
 start.addEventListener("click", async () => {
   if (start.disabled) return;
   start.disabled = true;
   element("status").textContent = "Luodaan maastoa…";
   try {
+    // Request during the click, before the dynamic import consumes user activation.
+    if (document.fullscreenEnabled && !document.fullscreenElement) {
+      await document.documentElement.requestFullscreen().catch(() => {});
+    }
     const { default: Game } = await import("./Game.js");
     canvas.hidden = false;
     const app = new Game();
     const resizeGame = () => app.engine.resize();
-    app.start(() => {
+    app.start(async () => {
       window.removeEventListener("resize", resizeGame);
       app.engine.dispose();
       canvas.hidden = true;
+      await exitGameFullscreen();
       canvas.before(menu);
       start.disabled = false;
       element("status").textContent = "";
@@ -41,6 +52,7 @@ start.addEventListener("click", async () => {
     canvas.focus();
     window.addEventListener("resize", resizeGame);
   } catch (error) {
+    await exitGameFullscreen();
     canvas.hidden = true;
     start.disabled = false;
     element("status").textContent =

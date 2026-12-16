@@ -1,6 +1,6 @@
 import { Vector3 } from "@babylonjs/core/Maths/math";
 import { Stride } from "./Stride.js";
-import { GroundMovement, surfaceHeight } from "./GroundMovement.js";
+import { GroundMovement } from "./GroundMovement.js";
 import { Pace } from "./Pace.js";
 import createCamera from "./Camera.js";
 import HeadLight from "./HeadLight.js";
@@ -13,8 +13,8 @@ export default class Player {
    * @param {Vector3} target
    */
   constructor(canvas, scene, terrain, start, target) {
-    this.ground = new GroundMovement(terrain.hm, start);
-    this.groundHeight = surfaceHeight(terrain.hm, start.x, start.z);
+    this.ground = new GroundMovement(terrain.surface, start);
+    this.groundHeight = terrain.getY(start.x, start.z);
     this.headLight = new HeadLight(scene);
     const eye = new Vector3(
       start.x,

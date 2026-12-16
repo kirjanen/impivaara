@@ -35,6 +35,9 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
   await page.getByRole("button", { name: "ALOITA" }).click();
   await expect(page.locator("#renderCanvas")).toBeVisible({ timeout: 30000 });
   await expect(page.locator("#menu")).toHaveCount(0);
+  const fullscreen = () =>
+    page.evaluate(() => document.fullscreenElement === document.documentElement);
+  expect(await fullscreen()).toBe(true);
   try {
     await page.waitForFunction(
       () => {
@@ -475,6 +478,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await expect(page.locator("#race-times")).toContainText("Maalissa");
     const results = page.locator("#results");
     await expect(results).toBeVisible();
+    expect(await fullscreen()).toBe(true);
     await expect(results.locator("tbody tr")).toHaveCount(finish);
     await expect(results.locator("tbody th").first()).toHaveText("K–1");
     await expect(results.locator("tbody th").last()).toHaveText(finish - 1 + "–M");
@@ -494,6 +498,14 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     const routeMap = page.locator("#route-map");
     const checkRoute = async (label) => {
       await expect(routeMap).toBeVisible();
+      expect(
+        await routeMap.evaluate(
+          (dialog) =>
+            dialog.scrollHeight <= dialog.clientHeight &&
+            dialog.scrollWidth <= dialog.clientWidth,
+        ),
+      ).toBe(true);
+      expect(await fullscreen()).toBe(true);
       await expect(routeMap.locator("strong")).toHaveText(label);
       expect(
         await routeMap.locator("canvas").evaluate((canvas) => {
@@ -514,6 +526,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       ).toBe(true);
       await routeMap.getByRole("button").click();
       await expect(page.locator("#start")).toBeVisible();
+      expect(await fullscreen()).toBe(false);
     };
     await checkRoute("Maali");
     // Verify that detours do not change the denominator for either legs or totals.
@@ -584,6 +597,10 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
 test("Missing flag model reports a loading error instead of starting", async ({
   page,
 }) => {
+  // A denied fullscreen request must still allow the game to load.
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = () => Promise.reject(new Error("Denied"));
+  });
   await page.route("**/mesh/lippu2.babylon", (route) =>
     route.fulfill({ status: 404, body: "Missing model" }),
   );

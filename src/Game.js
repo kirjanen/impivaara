@@ -1,3 +1,5 @@
+import { Undergrowth } from "./environment/Undergrowth.js";
+import { groundMask } from "./terrain/GroundCover.js";
 import { showRoute } from "./ui/RouteMap.js";
 import { showResults } from "./ui/Results.js";
 import { GameState } from "./orienteering/RaceClock.js";
@@ -56,6 +58,7 @@ class Game {
   update() {
     this.player.update();
     this.limitDistances();
+    this.undergrowth?.update(this.player.camera.position);
     const { camera } = this.player;
     const awaitingStart = this.race.state === GameState.COUNTDOWN;
     this.race.track(camera.position);
@@ -81,7 +84,9 @@ class Game {
         loadRocks(scene, terrain, course),
         loadControls(scene, terrain, course),
       ]);
-      this.ribbon.material = createTerrainMaterial(scene, terrain.hm, trees);
+      const mask = groundMask(terrain.hm, trees);
+      this.ribbon.material = createTerrainMaterial(scene, terrain.hm, mask);
+      this.undergrowth = new Undergrowth(scene, terrain, course, mask);
       this.ribbon.isVisible = true;
       this.instances = [...trees, ...rocks, ...flags];
       this.map.drawRocks(rocks);

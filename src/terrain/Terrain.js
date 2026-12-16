@@ -1,3 +1,4 @@
+import { forestFloor, surfaceHeight } from "./Surface.js";
 import { config } from "../config.js";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Vector3 } from "@babylonjs/core/Maths/math";
@@ -42,6 +43,7 @@ class Terrain {
     hm.decrease(min + 0.3 * (max - min));
 
     this.hm = hm;
+    this.surface = forestFloor(hm, config.terrain.waterLevel);
   }
 
   /**
@@ -55,7 +57,7 @@ class Terrain {
     for (let x = 0; x < xs; x++) {
       const path = [];
       for (let z = 0; z < zs; z++) {
-        path.push(new Vector3(x, this.hm.get(x, z), z));
+        path.push(new Vector3(x, this.surface.get(x, z), z));
       }
       pathArray.push(path);
     }
@@ -69,7 +71,14 @@ class Terrain {
    * @param {number} z
    */
   getY(x, z) {
-    return this.hm.getY(x, z);
+    if (
+      x < 0 ||
+      z < 0 ||
+      x > this.surface.getXsize() - 1 ||
+      z > this.surface.getZsize() - 1
+    )
+      return 0;
+    return surfaceHeight(this.surface, x, z);
   }
 }
 

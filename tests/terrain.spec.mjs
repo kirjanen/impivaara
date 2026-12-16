@@ -1,3 +1,4 @@
+import { forestFloor, surfaceHeight } from "../src/terrain/Surface.js";
 import { test, expect } from "@playwright/test";
 import { groundMask, groundDetails } from "../src/terrain/GroundCover.js";
 
@@ -31,4 +32,23 @@ test("forest floor textures are repeatable", () => {
   expect(tile.length).toBe(64 * 64 * 4);
   const copy = groundDetails(64);
   expect(tile.every((v, i) => v === copy[i])).toBe(true);
+});
+
+test("small terrain features leave contours and all shoreline cells intact", () => {
+  const w = 96;
+  const base = { getXsize: () => w, getZsize: () => w, h: Array(w * w).fill(8) };
+  for (let i = 0; i < base.h.length; i++) if (i % w < 8) base.h[i] = 2;
+  const original = base.h.slice();
+  const surface = forestFloor(base, 3);
+  expect(base.h).toEqual(original);
+  const changes = surface.h.map((value, i) => value - original[i]);
+  expect(Math.max(...changes)).toBeGreaterThan(0.2);
+  expect(Math.min(...changes)).toBeLessThan(-0.2);
+  expect(changes.every((v, i) => (i % w <= 8 ? v === 0 : Math.abs(v) <= 0.300001))).toBe(
+    true,
+  );
+  expect(surfaceHeight(surface, 7.5, 50)).toBe(5);
+  expect(surfaceHeight(surface, 41.5, 36)).toBeCloseTo(
+    (surface.get(41, 36) + surface.get(42, 36)) / 2,
+  );
 });

@@ -4,7 +4,7 @@ import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { RawTexture } from "@babylonjs/core/Materials/Textures/rawTexture";
 import { Color3 } from "@babylonjs/core/Maths/math";
 import { config } from "../config.js";
-import { groundMask, groundDetails } from "./GroundCover.js";
+import { groundDetails } from "./GroundCover.js";
 
 // Keep Babylon's existing headlamp, fog and reflection passes.
 class GroundCover extends MaterialPluginBase {
@@ -58,8 +58,8 @@ class GroundCover extends MaterialPluginBase {
 }
 /** @param {import("@babylonjs/core").Scene} scene
  * @param {import("./HeightMap.js").default} hm
- * @param {Parameters<typeof groundMask>[1]} trees */
-export default function createTerrainMaterial(scene, hm, trees) {
+ * @param {Uint8Array} cover */
+export default function createTerrainMaterial(scene, hm, cover) {
   const material = new StandardMaterial("forestFloor", scene);
   const moss = new Texture("./sammal.jpeg", scene);
   moss.wrapU = moss.wrapV = Texture.MIRROR_ADDRESSMODE;
@@ -71,7 +71,7 @@ export default function createTerrainMaterial(scene, hm, trees) {
   material.bumpTexture = bump;
   material.specularColor = Color3.Black();
   const mask = RawTexture.CreateRGBATexture(
-    groundMask(hm, trees),
+    cover,
     hm.getXsize(),
     hm.getZsize(),
     scene,

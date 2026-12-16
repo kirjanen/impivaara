@@ -1,19 +1,6 @@
 import { config } from "../config.js";
 
-/** Follow the two triangles of each terrain ribbon cell.
- * @param {import("../terrain/HeightMap.js").default} hm
- * @param {number} x @param {number} z
- */
-export function surfaceHeight(hm, x, z) {
-  const i = Math.min(Math.floor(x), hm.getXsize() - 2);
-  const j = Math.min(Math.floor(z), hm.getZsize() - 2);
-  const u = x - i,
-    v = z - j;
-  const east = hm.get(i + 1, j),
-    north = hm.get(i, j + 1);
-  if (u + v <= 1) return (1 - u - v) * hm.get(i, j) + u * east + v * north;
-  return (u + v - 1) * hm.get(i + 1, j + 1) + (1 - u) * north + (1 - v) * east;
-}
+import { surfaceHeight } from "../terrain/Surface.js";
 
 export class GroundMovement {
   /** @param {import("../terrain/HeightMap.js").default} hm
