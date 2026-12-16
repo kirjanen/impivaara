@@ -1,3 +1,4 @@
+import { showRoute } from "./ui/RouteMap.js";
 import { showResults } from "./ui/Results.js";
 import { GameState } from "./orienteering/RaceClock.js";
 import Hud from "./ui/Hud.js";
@@ -103,7 +104,7 @@ class Game {
       this.ui.retire.remove();
       const results = () => {
         this.ui.clockDisplay.panel.remove();
-        showResults(this.race, returnToMenu);
+        showResults(this.race, () => showRoute(this.race, this.map, returnToMenu));
       };
       if (this.race.state === GameState.FINISHED) window.setTimeout(results, 1800);
       else results();

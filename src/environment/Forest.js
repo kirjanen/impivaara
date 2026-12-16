@@ -1,3 +1,5 @@
+import { createPine } from "./Pine.js";
+import { createNeedles, createSpruce } from "./Spruce.js";
 import { scatter } from "./scatter.js";
 import { config } from "../config.js";
 /**
@@ -6,20 +8,24 @@ import { config } from "../config.js";
  * @param {import("../orienteering/Course.js").default} course
  */
 export async function loadForest(scene, terrain, course) {
+  const material = createNeedles(scene);
+  const sizes = { minScale: 1.15, maxScale: 4, offset: 0 };
   const [pines, spruces] = await Promise.all([
     scatter(scene, terrain, course, {
-      mesh: "Tree",
+      ...sizes,
+      mesh: createPine(scene, material),
       name: "pine",
       count: config.forest.pines,
-      offset: 6.5,
+      maxDistance: 520,
       distance: 200,
     }),
     scatter(scene, terrain, course, {
-      mesh: "Cube.000",
+      ...sizes,
+      mesh: createSpruce(scene, material),
       name: "spruce",
       count: config.forest.spruces,
-      offset: 4.5,
-      distance: 150,
+      maxDistance: 370,
+      distance: 110,
     }),
   ]);
   return [...pines, ...spruces];

@@ -33,8 +33,8 @@ function row(label, time, elapsed, distance, line) {
 }
 
 /** @param {import("../orienteering/Race.js").Race} race
- * @param {()=>void} returnToMenu */
-export function showResults(race, returnToMenu) {
+ * @param {()=>void} openRoute */
+export function showResults(race, openRoute) {
   const dialog = /** @type {HTMLDialogElement} */ (document.getElementById("results"));
   const retired = race.state === GameState.RETIRED;
   dialog.getElementsByClassName("label")[0].textContent = retired
@@ -91,6 +91,6 @@ export function showResults(race, returnToMenu) {
     .replaceChildren(
       row("Yhteensä", race.elapsed, null, distance, retired ? null : line),
     );
-  dialog.addEventListener("close", returnToMenu, { once: true });
+  dialog.addEventListener("close", openRoute, { once: true });
   dialog.showModal();
 }

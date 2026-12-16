@@ -9,6 +9,8 @@ export class Race extends RaceClock {
     this.controls = controls;
     this.centres = centres;
     this.lastPosition = { ...controls[0] };
+    /** @type {{x:number,z:number}[]} */
+    this.route = [];
     this.distance = 0;
     /** @type {{control:number, elapsed:number, legTime:number,distance:number,line:number}[]} */
     this.splits = [];
@@ -28,6 +30,9 @@ export class Race extends RaceClock {
   track(position, now = performance.now()) {
     this.update(now);
     if (this.state === GameState.RUNNING) {
+      const last = this.route.at(-1);
+      if (!last || last.x !== position.x || last.z !== position.z)
+        this.route.push({ x: position.x, z: position.z });
       this.distance += Math.hypot(
         position.x - this.lastPosition.x,
         position.z - this.lastPosition.z,

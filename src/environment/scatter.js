@@ -19,7 +19,7 @@ function landPosition(terrain, course, radius) {
  * @param {import("@babylonjs/core").Scene} scene
  * @param {import("../terrain/Terrain.js").default} terrain
  * @param {import("../orienteering/Course.js").default} course
- * @param {{mesh:string | import("@babylonjs/core").Mesh,name:string,count:number,offset:number,distance:number,minScale?:number,maxScale?:number}} spec
+ * @param {{mesh:string | import("@babylonjs/core").Mesh,name:string,count:number,offset:number,distance:number,maxDistance?:number,minScale?:number,maxScale?:number}} spec
  */
 export async function scatter(scene, terrain, course, spec) {
   const source =
@@ -40,6 +40,7 @@ export async function scatter(scene, terrain, course, spec) {
     mesh.rotate(Axis.Y, 2 * Math.PI * Math.random(), Space.WORLD);
     mesh.position = landPosition(terrain, course, radius * scale);
     mesh.position.y += spec.offset * scale;
-    return { mesh, distance: 2 * spec.distance * scale };
+    const distance = Math.min(2 * spec.distance * scale, spec.maxDistance ?? Infinity);
+    return { mesh, distance };
   });
 }

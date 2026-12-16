@@ -1,6 +1,6 @@
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
-import { Color3 } from "@babylonjs/core/Maths/math";
+import { Axis } from "@babylonjs/core/Maths/math";
+import { createGranite, shapeBoulder } from "./Granite.js";
 import { scatter } from "./scatter.js";
 import { config } from "../config.js";
 /**
@@ -11,13 +11,11 @@ import { config } from "../config.js";
 export async function loadRocks(scene, terrain, course) {
   const source = MeshBuilder.CreateIcoSphere(
     "singleBoulder",
-    { radiusX: 1.55, radiusY: 1.25, radiusZ: 1.32, subdivisions: 2, flat: true },
+    { radiusX: 1.55, radiusY: 1.25, radiusZ: 1.32, subdivisions: 4, flat: false },
     scene,
   );
-  const granite = new StandardMaterial("granite", scene);
-  granite.diffuseColor = new Color3(0.24, 0.25, 0.27);
-  granite.specularColor = Color3.Black();
-  source.material = granite;
+  shapeBoulder(source);
+  source.material = createGranite(scene);
   source.isVisible = false;
   const { forest, rocks: sizes } = config;
   const largeCount = Math.round(forest.rocks * sizes.largeFraction);
@@ -52,6 +50,12 @@ export async function loadRocks(scene, terrain, course) {
     mesh.position.set(x, terrain.getY(x, z) + 0.45, z);
     mesh.rotation.y = index * 1.7;
     rocks.push({ mesh, distance: config.terrain.size });
+  }
+  // Vary pitch and roll as well as yaw, including on control boulders.
+  for (const { mesh } of rocks) {
+    const { x, z } = mesh.position;
+    mesh.rotate(Axis.X, 0.55 * Math.sin(x * 3.1 + z));
+    mesh.rotate(Axis.Z, 0.48 * Math.cos(z * 4.3 - x));
   }
   return rocks;
 }

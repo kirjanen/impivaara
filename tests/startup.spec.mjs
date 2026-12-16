@@ -141,6 +141,25 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       models: true,
     });
 
+    const fabric = await page.evaluate(() => {
+      const flag = window.__impivaara.scene.getMeshByName("flag0");
+      const [outside, inside] = flag.material.subMaterials;
+      const normals = flag.sourceMesh.getVerticesData("normal");
+      return (
+        flag.subMeshes.length === 2 &&
+        flag.sourceMesh.getTotalVertices() > 36 &&
+        outside.backFaceCulling &&
+        inside.backFaceCulling &&
+        !!outside.diffuseTexture &&
+        !inside.diffuseTexture &&
+        inside.diffuseColor.equals(outside.diffuseColor.scale(0.7)) &&
+        Math.abs(inside.emissiveColor.r - 0.196) < 0.001 &&
+        normals.every(
+          (n, i) => i >= normals.length / 2 || n === -normals[i + normals.length / 2],
+        )
+      );
+    });
+    expect(fabric).toBe(true);
     // Each map dot represents one boulder, never the old three-rock asset.
     const singleBoulders = await page.evaluate(() => {
       const { instances } = window.__impivaara;
@@ -150,6 +169,9 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
         rocks.length === 0 ||
         (control?.mesh.sourceMesh.name === "singleBoulder" &&
           control.mesh.scaling.x === 1 &&
+          control.mesh.material.diffuseTexture?.isReady() &&
+          control.mesh.material.bumpTexture?.isReady() &&
+          rocks.some(({ mesh }) => Math.abs(mesh.rotationQuaternion?.x) > 0.05) &&
           rocks.every(({ mesh }) => mesh.sourceMesh === control.mesh.sourceMesh))
       );
     });
@@ -170,6 +192,24 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       };
       for (const { mesh } of instances) {
         const { x, z } = mesh.position;
+        if (mesh.name.startsWith("spruce") || mesh.name.startsWith("pine")) {
+          if (
+            !mesh.material.useAlphaFromDiffuseTexture ||
+            !mesh.material.needAlphaTesting() ||
+            mesh.material.needAlphaBlending()
+          )
+            throw new Error("Conifers must cut out transparent gaps between needles");
+          const budget = mesh.name.startsWith("pine") ? 242 : 566;
+          if (mesh.scaling.y < 1.15 || mesh.scaling.y > 4)
+            throw new Error("Unexpected tree scale");
+          if (
+            mesh.sourceMesh.getTotalIndices() > budget * 3 ||
+            mesh.sourceMesh.subMeshes.length !== 1
+          )
+            throw new Error(
+              "Tree exceeds the original triangle budget or uses multiple materials",
+            );
+        }
         if (mesh.name.startsWith("flag")) {
           const flag = course.flags[Number(mesh.name.slice(4))];
           if (x === flag.x && z === flag.z) result.flags++;
@@ -444,6 +484,31 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await expect(results.locator("tfoot td").nth(2)).toHaveText(/^\d+:\d{2}$/);
     await results.getByRole("button").click();
     await expect(results).toBeHidden();
+    const routeMap = page.locator("#route-map");
+    const checkRoute = async (label) => {
+      await expect(routeMap).toBeVisible();
+      await expect(routeMap.locator("strong")).toHaveText(label);
+      expect(
+        await routeMap.locator("canvas").evaluate((canvas) => {
+          const { race, course, terrain } = window.__impivaara;
+          const scale = canvas.width / terrain.hm.getXsize();
+          const last = race.route.at(-1);
+          const pixel = canvas
+            .getContext("2d")
+            .getImageData(last.x * scale, canvas.height - last.z * scale, 1, 1).data;
+          return (
+            race.route[0].x === course.start.x &&
+            race.route[0].z === course.start.z &&
+            pixel[0] === 8 &&
+            pixel[1] === 40 &&
+            pixel[2] === 56
+          );
+        }),
+      ).toBe(true);
+      await routeMap.getByRole("button").click();
+      await expect(page.locator("#start")).toBeVisible();
+    };
+    await checkRoute("Maali");
     // Verify that detours do not change the denominator for either legs or totals.
     await page.evaluate(async () => {
       const { showResults } = await import("/src/ui/Results.js");
@@ -495,9 +560,8 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     );
     await expect(results.locator("#race-summary dd").last()).toHaveText("10 m");
     await results.getByRole("button").click();
-    await expect(page.locator("#start")).toBeVisible();
+    await checkRoute("Keskeytyskohta");
     for (const asset of [
-      "/mesh/meshs.babylon",
       "/mesh/lippu2.babylon",
       "/nurmi5.jpg",
       "/nurmi7.jpg",

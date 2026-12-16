@@ -1,3 +1,4 @@
+import { shapeFlag } from "./FlagFabric.js";
 import { Vector3 } from "@babylonjs/core/Maths/math";
 import { loadModel } from "../assets/ModelLoader.js";
 import { config } from "../config.js";
@@ -8,7 +9,7 @@ import { config } from "../config.js";
  */
 export async function loadControls(scene, terrain, course) {
   const source = await loadModel(scene, "lippu2.babylon", "Cylinder");
-  if (source.material) source.material.backFaceCulling = false;
+  shapeFlag(source);
   return course.flags.map(({ x, z }, i) => {
     const mesh = source.createInstance("flag" + i);
     mesh.scaling.scaleInPlace(0.3);
