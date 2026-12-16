@@ -1,0 +1,90 @@
+#race-times {
+  position: fixed;
+  top: 20px;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: min(560px, 96vw);
+  pointer-events: none;
+  user-select: none;
+  background: rgba(3, 17, 26, 0.88);
+  color: #faf8eb;
+  border: 1px solid #ffffff29;
+  border-radius: 8px;
+  padding: 8px 0;
+  text-align: center;
+}
+#race-times:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) 0.8fr;
+}
+#race-times div + div {
+  border-left: 1px solid #ffffff33;
+}
+#race-times span {
+  display: block;
+  color: #cad9df;
+  font:
+    600 clamp(10px, 2.7vw, 12px) "Segoe UI",
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+#race-times strong {
+  display: block;
+  font:
+    700 clamp(15px, 4.7vw, 23px) Consolas,
+    monospace;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+#race-times div:nth-child(2) strong {
+  color: #ff995d;
+}
+
+#race-times div:last-of-type span {
+  text-transform: none;
+}
+@media (max-width: 480px) {
+  #race-times strong {
+    font-size: 3.85vw;
+  }
+  #race-times span {
+    font-size: 2.55vw;
+    letter-spacing: 0;
+  }
+}
+
+#race-times output {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-size: clamp(20px, 2.5vw, 28px);
+  padding: 12px 24px;
+  border-radius: 20px;
+  background: #073a30;
+  border: 1px solid #65dfa9;
+  color: #dcffed;
+  font-weight: 700;
+  box-shadow: 0 3px 12px #0005;
+}
+
+#retire {
+  position: fixed;
+  bottom: 18px;
+  right: 18px;
+  width: auto;
+  height: 42px;
+  padding: 0 18px;
+  background: #03111ae0;
+  border: 1px solid #ffffff50;
+  border-radius: 8px;
+  font-size: 14px;
+  letter-spacing: 0.03em;
+}
+#retire:hover,
+#retire:focus-visible {
+  border-color: #ff995d;
+  color: #ff995d;
+}

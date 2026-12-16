@@ -9,6 +9,6 @@ export default defineConfig({
     baseURL,
     channel: process.platform === "win32" ? "msedge" : undefined,
     screenshot: "only-on-failure",
-    viewport: { width: 960, height: 540 }
-  }
+    viewport: { width: 960, height: 540 },
+  },
 });

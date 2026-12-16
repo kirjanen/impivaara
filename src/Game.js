@@ -1,0 +1,131 @@
+import { Undergrowth } from "./environment/Undergrowth.js";
+import { groundMask } from "./terrain/GroundCover.js";
+import { showRoute } from "./ui/RouteMap.js";
+import { showResults } from "./ui/Results.js";
+import { GameState } from "./orienteering/RaceClock.js";
+import Hud from "./ui/Hud.js";
+import { Race } from "./orienteering/Race.js";
+import Player from "./player/Player.js";
+import { loadForest } from "./environment/Forest.js";
+import { loadRocks } from "./environment/Rocks.js";
+import { loadControls } from "./orienteering/ControlPoint.js";
+import createSkyBox from "./environment/Sky.js";
+import createWater from "./environment/Water.js";
+import createTerrainMaterial from "./terrain/TerrainMaterial.js";
+import { config } from "./config.js";
+import { Scene } from "@babylonjs/core/scene";
+import { Vector3 } from "@babylonjs/core/Maths/math";
+import { Engine } from "@babylonjs/core/Engines/engine";
+import Terrain from "./terrain/Terrain.js";
+import Course from "./orienteering/Course.js";
+import Map from "./orienteering/Map.js";
+
+class Game {
+  constructor() {
+    const canvas = document.getElementById("renderCanvas");
+    if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Missing #renderCanvas");
+
+    /** @type {{mesh:import("@babylonjs/core").InstancedMesh,distance:number}[]} */
+    this.instances = [];
+    this.engine = new Engine(canvas);
+    const scene = new Scene(this.engine);
+    this.scene = scene;
+    this.skybox = createSkyBox(scene);
+
+    this.terrain = new Terrain();
+    this.course = new Course(this.terrain.hm, config.terrain.waterLevel);
+
+    this.race = new Race(this.course.flags, this.course.controls);
+    const ribbon = this.terrain.createRibbon(scene);
+    ribbon.isVisible = false;
+    this.ribbon = ribbon;
+
+    this.map = new Map(scene, this.terrain, this.course);
+
+    this.map.mesh.setEnabled(false);
+    createWater(scene, this.skybox, this.ribbon);
+    const k = this.course.flags[0];
+    const target = new Vector3(
+      k.x,
+      this.terrain.getY(k.x, k.z) + config.game.flagHeight,
+      k.z,
+    );
+    this.player = new Player(canvas, scene, this.terrain, this.course.start, target);
+
+    this.ui = new Hud();
+    scene.registerBeforeRender(() => this.update());
+  }
+  update() {
+    this.player.update();
+    this.limitDistances();
+    this.undergrowth?.update(this.player.camera.position);
+    const { camera } = this.player;
+    const awaitingStart = this.race.state === GameState.COUNTDOWN;
+    this.race.track(camera.position);
+    if (awaitingStart && this.race.state === GameState.RUNNING) {
+      camera.speed = config.player.speed;
+      this.map.mesh.setEnabled(true);
+      this.ui.retire.hidden = false;
+    }
+    const i = this.race.legIndex;
+    this.map.move(
+      camera,
+      this.course.controls[i],
+      this.course.controls[i + 1],
+      this.player.stride,
+    );
+    this.ui.update(this.engine, camera.position, this.race, this.player.pace.seconds);
+  }
+  async loadEnvironment() {
+    const { scene, terrain, course } = this;
+    try {
+      const [trees, rocks, flags] = await Promise.all([
+        loadForest(scene, terrain, course),
+        loadRocks(scene, terrain, course),
+        loadControls(scene, terrain, course),
+      ]);
+      const mask = groundMask(terrain.hm, trees);
+      this.ribbon.material = createTerrainMaterial(scene, terrain.hm, mask);
+      this.undergrowth = new Undergrowth(scene, terrain, course, mask);
+      this.ribbon.isVisible = true;
+      this.instances = [...trees, ...rocks, ...flags];
+      this.map.drawRocks(rocks);
+      this.race.countdown();
+    } catch (error) {
+      this.race.fail(error instanceof Error ? error.message : "Loading failed");
+      console.error(error);
+    }
+  }
+  limitDistances() {
+    for (const { mesh, distance } of this.instances)
+      mesh.isVisible =
+        Vector3.DistanceSquared(mesh.position, this.player.camera.position) <
+        distance * distance;
+  }
+  /** @param {()=>void} returnToMenu */
+  start(returnToMenu) {
+    void this.loadEnvironment();
+    const endRace = () => {
+      this.engine.stopRenderLoop();
+      this.player.camera.detachControl();
+      this.ui.retire.remove();
+      const results = () => {
+        this.ui.clockDisplay.panel.remove();
+        showResults(this.race, () => showRoute(this.race, this.map, returnToMenu));
+      };
+      if (this.race.state === GameState.FINISHED) window.setTimeout(results, 1800);
+      else results();
+    };
+    this.ui.retire.addEventListener("click", () => {
+      if (this.race.state !== GameState.RUNNING) return;
+      this.race.retire();
+      endRace();
+    });
+    this.engine.runRenderLoop(() => {
+      this.scene.render();
+      if (this.race.state === GameState.FINISHED) endRace();
+    });
+  }
+}
+
+export default Game;

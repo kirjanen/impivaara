@@ -1,3 +1,4 @@
+import { config } from "../src/config.js";
 import { test, expect } from "@playwright/test";
 
 import { createServer } from "vite";
@@ -7,59 +8,623 @@ test.beforeAll(async () => {
   server = await createServer({
     mode: "smoke",
     cacheDir: "node_modules/.vite-smoke",
-    server: { host: "127.0.0.1", port: 5187, strictPort: true }
+    server: { host: "127.0.0.1", port: 5187, strictPort: true },
   });
   await server.listen();
 });
-test.afterAll(async () => { await server?.close(); });
+test.afterAll(async () => {
+  await server?.close();
+});
 
 test("Impivaara loads the course, counts down and starts the clock", async ({ page }) => {
   const errors = [];
   const loaded = new Set();
-  page.on("pageerror", error => errors.push(error.message));
-  page.on("console", msg => {
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.location().url + " " + msg.text());
   });
-  page.on("requestfailed", req => errors.push(req.url() + " " + req.failure()?.errorText));
-  page.on("response", res => {
+  page.on("requestfailed", (req) =>
+    errors.push(req.url() + " " + req.failure()?.errorText),
+  );
+  page.on("response", (res) => {
     if (res.status() >= 400) errors.push(res.status() + " " + res.url());
     if (res.ok()) loaded.add(new URL(res.url()).pathname);
   });
 
   await page.goto("/");
-  await expect(page.locator("#renderCanvas")).toBeVisible();
+  await page.getByRole("button", { name: "ALOITA" }).click();
+  await expect(page.locator("#renderCanvas")).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("#menu")).toHaveCount(0);
+  const fullscreen = () =>
+    page.evaluate(() => document.fullscreenElement === document.documentElement);
+  expect(await fullscreen()).toBe(true);
   try {
-    await page.waitForFunction(() => {
-      const game = window.__impivaara;
-      return game?.ready && game.loadingDisplay.getControl().text === "Ready...";
-    }, null, { timeout: 35000 });
-    await page.waitForFunction(() => {
-      const game = window.__impivaara;
-      return game.started && game.loadingDisplay.getControl().text === "GO!";
-    }, null, { timeout: 10000 });
-    const clock = await page.evaluate(() => window.__impivaara.clockDisplay.getControl().text);
+    await page.waitForFunction(
+      () => {
+        const game = window.__impivaara;
+        return (
+          game?.race.state === "countdown" &&
+          game.ui.loadingDisplay.getControl().text === "Ready..."
+        );
+      },
+      null,
+      { timeout: 35000 },
+    );
+    await page.keyboard.down("w");
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))),
+        ),
+    );
+    const locked = await page.evaluate(() => {
+      const { player, map, race, course, scene } = window.__impivaara;
+      const { position, cameraDirection } = player.camera;
+      const [k, first] = course.controls;
+      const flag = scene.getMeshByName("flag0").position;
+      const toFlag = flag.subtract(position);
+      const dx = first.x - k.x,
+        dz = first.z - k.z;
+      const scale = 5 / Math.hypot(dx, dz);
+      return (
+        race.state === "countdown" &&
+        race.elapsed === 0 &&
+        flag.x === k.x &&
+        flag.z === k.z &&
+        Math.abs(toFlag.x - dx * scale) < 0.0001 &&
+        Math.abs(toFlag.z - dz * scale) < 0.0001 &&
+        player.groundHeight > player.ground.waterLevel &&
+        player.camera
+          .getTarget()
+          .subtract(position)
+          .normalize()
+          .subtract(toFlag.normalize())
+          .length() < 0.001 &&
+        race.distance === 0 &&
+        cameraDirection.length() === 0 &&
+        !map.mesh.isEnabled() &&
+        !map.marker?.isEnabled()
+      );
+    });
+    await page.keyboard.up("w");
+    expect(locked).toBe(true);
+    await expect(page.locator("#retire")).toBeHidden();
+    await page.waitForFunction(
+      () => {
+        const game = window.__impivaara;
+        return (
+          game.map.mesh.isEnabled() &&
+          game.player.camera.speed > 0 &&
+          game.race.state === "running" &&
+          game.ui.loadingDisplay.getControl().text === "GO!"
+        );
+      },
+      null,
+      { timeout: 10000 },
+    );
+    const clock = await page.evaluate(
+      () => window.__impivaara.ui.clockDisplay.total.value.textContent,
+    );
     expect(clock).toMatch(/^\d{2}:\d{2}\.\d{2}$/);
-    await page.waitForFunction(first => {
-      const game = window.__impivaara;
-      return game.clockDisplay.getControl().text > first &&
-        game.loadingDisplay.getControl().text === "" && game.scene.isReady();
-    }, clock, { timeout: 10000 });
-    const state = await page.evaluate(() => {
+    await page.waitForFunction(
+      (first) => {
+        const game = window.__impivaara;
+        return (
+          game.ui.clockDisplay.total.value.textContent > first &&
+          game.ui.loadingDisplay.getControl().text === "" &&
+          game.scene.isReady()
+        );
+      },
+      clock,
+      { timeout: 10000 },
+    );
+    const state = await page.evaluate((forest) => {
       const game = window.__impivaara;
       return {
         webgl: game.engine.webGLVersion >= 1,
         terrain: game.ribbon.getTotalVertices() > 0,
         map: game.map.mesh.material.diffuseTexture.isReady(),
-        course: game.rata.controls.length > 1,
-        models: game.conf.length > 0 && game.conf.every(item => item.ready)
+        course: game.course.controls.length > 1,
+        models:
+          game.instances.length ===
+          forest.pines +
+            forest.spruces +
+            forest.rocks +
+            forest.pebbles +
+            game.course.controls.length +
+            game.course.controls.length -
+            1,
       };
+    }, config.forest);
+    expect(state).toEqual({
+      webgl: true,
+      terrain: true,
+      map: true,
+      course: true,
+      models: true,
     });
-    expect(state).toEqual({ webgl: true, terrain: true, map: true, course: true, models: true });
-    for (const asset of ["/mesh/meshs.babylon", "/mesh/lippu2.babylon",
-      "/nurmi5.jpg", "/nurmi7.jpg", "/10922-normal.jpg"]) {
+
+    const fabric = await page.evaluate(() => {
+      const flag = window.__impivaara.scene.getMeshByName("flag0");
+      const [outside, inside] = flag.material.subMaterials;
+      const normals = flag.sourceMesh.getVerticesData("normal");
+      return (
+        flag.subMeshes.length === 2 &&
+        flag.sourceMesh.getTotalVertices() > 36 &&
+        outside.backFaceCulling &&
+        inside.backFaceCulling &&
+        !!outside.diffuseTexture &&
+        !inside.diffuseTexture &&
+        inside.diffuseColor.equals(outside.diffuseColor.scale(0.7)) &&
+        Math.abs(inside.emissiveColor.r - 0.196) < 0.001 &&
+        normals.every(
+          (n, i) => i >= normals.length / 2 || n === -normals[i + normals.length / 2],
+        )
+      );
+    });
+    expect(fabric).toBe(true);
+    // Each map dot represents one boulder, never the old three-rock asset.
+    const singleBoulders = await page.evaluate(() => {
+      const { instances } = window.__impivaara;
+      const control = instances.find(({ mesh }) => mesh.name === "controlRock1");
+      const rocks = instances.filter(({ mesh }) => mesh.name.startsWith("rock"));
+      return (
+        rocks.length === 0 ||
+        (control?.mesh.sourceMesh.name === "singleBoulder" &&
+          control.mesh.scaling.x === 1 &&
+          control.mesh.material.diffuseTexture?.isReady() &&
+          control.mesh.material.bumpTexture?.isReady() &&
+          rocks.some(({ mesh }) => Math.abs(mesh.rotationQuaternion?.x) > 0.05) &&
+          rocks.every(({ mesh }) => mesh.sourceMesh === control.mesh.sourceMesh))
+      );
+    });
+    expect(singleBoulders).toBe(true);
+    const layout = await page.evaluate(({ game, terrain, map, rocks }) => {
+      const { instances, course, map: paper } = window.__impivaara;
+      const ctx = paper.paperTexture.getContext();
+      const pixels = ctx.getImageData(0, 0, map.resolution, map.resolution).data;
+      const scale = map.resolution / terrain.size;
+      const result = {
+        markers: 0,
+        large: 0,
+        small: 0,
+        pebbles: 0,
+        rocks: 0,
+        overlaps: 0,
+        flags: 0,
+      };
+      for (const { mesh } of instances) {
+        const { x, z } = mesh.position;
+        if (mesh.name.startsWith("spruce") || mesh.name.startsWith("pine")) {
+          if (
+            !mesh.material.useAlphaFromDiffuseTexture ||
+            !mesh.material.needAlphaTesting() ||
+            mesh.material.needAlphaBlending()
+          )
+            throw new Error("Conifers must cut out transparent gaps between needles");
+          const scale = mesh.scaling.y;
+          const depth = (window.__impivaara.terrain.getY(x, z) - mesh.position.y) / scale;
+          const expectedDepth = mesh.name.startsWith("pine")
+            ? (5 * (4 - scale)) / (4 - 1.15)
+            : 0;
+          if (Math.abs(depth - expectedDepth) > 0.0001)
+            throw new Error("Unexpected tree planting depth");
+          const budget = mesh.name.startsWith("pine") ? 242 : 566;
+          if (mesh.scaling.y < 1.15 || mesh.scaling.y > 4)
+            throw new Error("Unexpected tree scale");
+          if (
+            mesh.sourceMesh.getTotalIndices() > budget * 3 ||
+            mesh.sourceMesh.subMeshes.length !== 1
+          )
+            throw new Error(
+              "Tree exceeds the original triangle budget or uses multiple materials",
+            );
+        }
+        if (mesh.name.startsWith("flag")) {
+          const flag = course.flags[Number(mesh.name.slice(4))];
+          if (x === flag.x && z === flag.z) result.flags++;
+          continue;
+        }
+        if (mesh.name.startsWith("controlRock")) {
+          const i = Number(mesh.name.slice(11));
+          const p = course.controls[i],
+            flag = course.flags[i];
+          const previous = course.controls[i - 1];
+          const dx = x - previous.x,
+            dz = z - previous.z;
+          const projection = ((flag.x - x) * dx + (flag.z - z) * dz) / Math.hypot(dx, dz);
+          const expected =
+            i === course.controls.length - 1 ? -game.flagOffset : game.flagOffset;
+          if (
+            Math.abs(projection - expected) < 0.001 &&
+            x === p.x &&
+            z === p.z &&
+            Math.abs(Math.hypot(x - flag.x, z - flag.z) - game.flagOffset) < 0.001
+          )
+            result.markers++;
+        } else {
+          const { minimum, maximum } = mesh.getBoundingInfo().boundingBox;
+          const radius = Math.hypot(
+            Math.max(-minimum.x, maximum.x) * mesh.scaling.x,
+            Math.max(-minimum.z, maximum.z) * mesh.scaling.z,
+          );
+          if (
+            course.flags.some(
+              (flag) => Math.hypot(flag.x - x, flag.z - z) < game.flagClearance + radius,
+            )
+          )
+            result.overlaps++;
+        }
+        if (
+          mesh.name.startsWith("rock") &&
+          (mesh.scaling.x < rocks.minScale || mesh.scaling.x > rocks.maxScale)
+        )
+          throw new Error("Rock scale outside configured range");
+        if (mesh.name.startsWith("pebble")) {
+          if (mesh.scaling.x < rocks.pebbleMin || mesh.scaling.x > rocks.pebbleMax)
+            throw new Error("Unexpected pebble size");
+          result.pebbles++;
+        }
+        if (mesh.name.startsWith("rock")) {
+          if (mesh.scaling.x >= rocks.largeScale) result.large++;
+          else result.small++;
+        }
+        if (mesh.name.toLowerCase().includes("rock")) {
+          const px = Math.floor(x * scale),
+            py = Math.floor(map.resolution - z * scale);
+          const offset = 4 * (py * map.resolution + px);
+          if (
+            pixels[offset] === 16 &&
+            pixels[offset + 1] === 20 &&
+            pixels[offset + 2] === 22
+          )
+            result.rocks++;
+        }
+      }
+      return { ...result, count: course.controls.length };
+    }, config);
+    expect(layout.pebbles).toBe(config.forest.pebbles);
+    expect(layout.large).toBe(
+      Math.round(config.forest.rocks * config.rocks.largeFraction),
+    );
+    expect(layout.small).toBe(config.forest.rocks - layout.large);
+    expect(layout.overlaps).toBe(0);
+    expect(layout.flags).toBe(layout.count);
+    expect(layout.markers).toBe(layout.count - 1);
+    expect(layout.rocks).toBe(config.forest.rocks + layout.count - 1);
+
+    // Draw isolated symbols so neighbouring rocks cannot affect the pixel check.
+    const symbols = await page.evaluate(({ terrain, map, rocks }) => {
+      const paper = window.__impivaara.map;
+      const canvas = document.createElement("canvas");
+      canvas.width = 384;
+      canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+      const scale = map.resolution / terrain.size;
+      const sizes = [
+        rocks.pebbleMin,
+        rocks.pebbleMax,
+        1,
+        rocks.largeScale - 0.01,
+        rocks.largeScale,
+        rocks.maxScale,
+      ];
+      paper.drawRocks.call(
+        { paperTexture: { getContext: () => ctx, update() {} } },
+        sizes.map((x, i) => ({
+          mesh: {
+            scaling: { x },
+            position: { x: (32 + i * 64) / scale, z: terrain.size - 64 / scale },
+          },
+        })),
+      );
+      return sizes.map((_, i) => {
+        const pixels = ctx.getImageData(i * 64, 64, 64, 1).data;
+        return pixels.filter((v, j) => j % 4 === 3 && v > 127).length;
+      });
+    }, config);
+    const { small, large } = config.map.rockRadius;
+    expect(symbols).toEqual(
+      [0, 0, small, small, large, large].map((r) =>
+        Math.round((2 * r * config.map.resolution) / config.terrain.size),
+      ),
+    );
+    const pace = page.locator("#race-times strong").last();
+    await expect(pace).toHaveText("—");
+    const restingDistance = await page.evaluate(() => window.__impivaara.map.translate.z);
+    expect(restingDistance).toBeCloseTo(config.map.restingDistance);
+    await page.keyboard.down("w");
+    try {
+      await page.waitForFunction(() => {
+        const { player, map } = window.__impivaara;
+        return (
+          map.translate.z > 1.0 &&
+          Math.abs(player.camera.rotation.z) > 0.001 &&
+          Math.abs(map.mesh.rotation.z - player.camera.rotation.y) > 0.001
+        );
+      });
+      await expect(pace).toHaveText(/^\d+:\d\d$/);
+    } finally {
+      await page.keyboard.up("w");
+    }
+    await expect(pace).toHaveText("—");
+    await page.waitForFunction(() => {
+      const { player, map } = window.__impivaara;
+      return (
+        player.camera.rotation.z === 0 && map.mesh.rotation.z === player.camera.rotation.y
+      );
+    });
+    await page.waitForFunction(
+      (rest) => Math.abs(window.__impivaara.map.translate.z - rest) < 0.005,
+      restingDistance,
+    );
+    // Stop while looking down, turn in place and raise the view to the horizon.
+    const horizon = await page.evaluate(() => {
+      const camera = window.__impivaara.player.camera;
+      const original = camera.rotation.clone();
+      camera.rotation.set(1.35, original.y, 0.02);
+      camera.getViewMatrix();
+      camera.rotation.z = 0;
+      camera.getViewMatrix();
+      camera.rotation.y += Math.PI / 2;
+      camera.getViewMatrix();
+      camera.rotation.x = 0;
+      const view = camera.getViewMatrix().m;
+      const vertical = [view[4], view[5]];
+      camera.rotation.copyFrom(original);
+      camera.getViewMatrix();
+      return vertical;
+    });
+    expect(horizon[0]).toBeCloseTo(0, 4);
+    expect(horizon[1]).toBeCloseTo(1, 4);
+    // Measure movement relative to the camera heading on the random course.
+    for (const [key, forward, right] of [
+      ["w", 1, 0],
+      ["s", -1, 0],
+      ["a", 0, -1],
+      ["d", 0, 1],
+      ["ArrowUp", 1, 0],
+      ["ArrowDown", -1, 0],
+      ["ArrowLeft", 0, -1],
+      ["ArrowRight", 0, 1],
+    ]) {
+      await test.step("Move with " + key, async () => {
+        const origin = await page.evaluate(() => {
+          const { position, rotation } = window.__impivaara.player.camera;
+          return { x: position.x, z: position.z, yaw: rotation.y };
+        });
+        await page.keyboard.down(key);
+        try {
+          await page.waitForFunction(
+            ({ origin, forward, right }) => {
+              const { x, z } = window.__impivaara.player.camera.position;
+              const sin = Math.sin(origin.yaw),
+                cos = Math.cos(origin.yaw);
+              return (
+                (x - origin.x) * (forward * sin + right * cos) +
+                  (z - origin.z) * (forward * cos - right * sin) >
+                0.1
+              );
+            },
+            { origin, forward, right },
+            { timeout: 3000 },
+          );
+        } finally {
+          await page.keyboard.up(key);
+        }
+      });
+    }
+
+    const punch = page.locator("#race-times output");
+    await expect(page.locator("#race-times")).toContainText("K–1");
+    await expect(punch).toBeHidden();
+    const times = page.locator("#race-times strong");
+    await expect(times.nth(2)).toHaveText("—");
+    const visit = async (index) =>
+      page.evaluate((i) => {
+        const game = window.__impivaara;
+        const { x, z } = game.course.flags[i];
+        const camera = game.player.camera;
+        camera.cameraDirection.setAll(0);
+        Object.assign(game.player.ground, { x, z });
+        camera.position.x = x;
+        camera.position.z = z;
+      }, index);
+    const finish = await page.evaluate(
+      () => window.__impivaara.course.controls.length - 1,
+    );
+    for (let i = 1; i <= finish; i++) {
+      await visit(i);
+      if (config.map.showPlayer) {
+        await page.waitForFunction(
+          ({ size, speed }) => {
+            const { player, map } = window.__impivaara;
+            const { x, z } = player.camera.position;
+            const marker = map.marker;
+            return (
+              player.camera.speed === speed &&
+              marker?.isVisible &&
+              marker.parent === map.mesh &&
+              Math.abs((marker.position.x / map.paperSize + 0.5) * size - x) < 0.001 &&
+              Math.abs((marker.position.y / map.paperSize + 0.5) * size - z) < 0.001
+            );
+          },
+          { size: config.terrain.size, speed: config.player.speed },
+          { timeout: 3000 },
+        );
+      }
+      await expect
+        .poll(() => page.evaluate(() => window.__impivaara.race.splits.length))
+        .toBe(i);
+      if (i < finish) {
+        await expect(punch).toHaveText("✓ Rasti " + i + " leimattu");
+        await expect(punch).toBeVisible();
+        const centered = await punch.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return (
+            Math.abs(rect.left + rect.width / 2 - innerWidth / 2) < 1 &&
+            Math.abs(rect.top + rect.height / 2 - innerHeight / 2) < 1
+          );
+        });
+        expect(centered).toBe(true);
+        if (i === 1) await expect(punch).toBeHidden();
+      } else await expect(punch).toBeHidden();
+      const leg = await page.evaluate(() => window.__impivaara.race.previous.legTime);
+      const date = new Date(leg).toISOString().slice(14, 22);
+      await expect(times.nth(2)).toHaveText(date);
+      if (i < finish) await expect(times.nth(1)).toHaveText(/^00:0[0-9]\.\d{2}$/);
+    }
+    await expect(times.nth(1)).toHaveText("—");
+    await expect(page.locator("#race-times")).toContainText("Maalissa");
+    const results = page.locator("#results");
+    await expect(results).toBeVisible();
+    expect(await fullscreen()).toBe(true);
+    await expect(results.locator("tbody tr")).toHaveCount(finish);
+    await expect(results.locator("tbody th").first()).toHaveText("K–1");
+    await expect(results.locator("tbody th").last()).toHaveText(finish - 1 + "–M");
+    await expect(results.locator("tfoot td").first()).toHaveText(
+      await page.evaluate(() =>
+        new Date(window.__impivaara.race.elapsed).toISOString().slice(14, 22),
+      ),
+    );
+    await expect(results.locator("thead th").nth(1)).toHaveText("Rastivälin aika");
+    await expect(results.locator("thead th").nth(2)).toHaveText("Väliaika");
+    await expect(results.locator("tbody tr").last().locator("td").nth(1)).toHaveText(
+      await results.locator("tfoot td").first().innerText(),
+    );
+    await expect(results.locator("tfoot td").nth(2)).toHaveText(/^\d+:\d{2}$/);
+    await results.getByRole("button").click();
+    await expect(results).toBeHidden();
+    const routeMap = page.locator("#route-map");
+    const checkRoute = async (label) => {
+      await expect(routeMap).toBeVisible();
+      expect(
+        await routeMap.evaluate(
+          (dialog) =>
+            dialog.scrollHeight <= dialog.clientHeight &&
+            dialog.scrollWidth <= dialog.clientWidth,
+        ),
+      ).toBe(true);
+      expect(await fullscreen()).toBe(true);
+      await expect(routeMap.locator("strong")).toHaveText(label);
+      expect(
+        await routeMap.locator("canvas").evaluate((canvas) => {
+          const { race, course, terrain } = window.__impivaara;
+          const scale = canvas.width / terrain.hm.getXsize();
+          const last = race.route.at(-1);
+          const pixel = canvas
+            .getContext("2d")
+            .getImageData(last.x * scale, canvas.height - last.z * scale, 1, 1).data;
+          return (
+            race.route[0].x === course.start.x &&
+            race.route[0].z === course.start.z &&
+            pixel[0] === 8 &&
+            pixel[1] === 40 &&
+            pixel[2] === 56
+          );
+        }),
+      ).toBe(true);
+      await routeMap.getByRole("button").click();
+      await expect(page.locator("#start")).toBeVisible();
+      expect(await fullscreen()).toBe(false);
+    };
+    await checkRoute("Maali");
+    // Verify that detours do not change the denominator for either legs or totals.
+    await page.evaluate(async () => {
+      const { showResults } = await import("/src/ui/Results.js");
+      showResults(
+        {
+          elapsed: 300000,
+          splits: [
+            { control: 1, legTime: 120000, elapsed: 120000, distance: 500, line: 400 },
+            { control: 2, legTime: 180000, elapsed: 300000, distance: 650, line: 600 },
+          ],
+        },
+        () => {},
+      );
+    });
+    await expect(results.locator("#race-summary dd")).toHaveText([
+      "05:00.00",
+      "4:21 min/km",
+      "5:00 min/km",
+      "1150 m",
+      "1000 m",
+      "150 m",
+    ]);
+    await expect(results.locator("td:nth-of-type(3)")).toHaveText([
+      "5:00",
+      "5:00",
+      "5:00",
+    ]);
+    await results.getByRole("button").click();
+    await expect(page.locator("#start")).toBeEnabled();
+    await expect(page.locator("#renderCanvas")).toBeHidden();
+    await page.locator("#start").click();
+    await expect(page.locator("#renderCanvas")).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("#race-times")).toHaveCount(1);
+    const retire = page.getByRole("button", { name: "Keskeytä" });
+    await expect(retire).toBeVisible({ timeout: 20000 });
+    await visit(1);
+    await expect(page.locator("#race-times output")).toBeVisible();
+    await page.evaluate(() => {
+      const { player } = window.__impivaara;
+      player.camera.position.x += 10;
+      player.ground.x += 10;
+    });
+    await page.waitForFunction(() => window.__impivaara.race.distance >= 9.9);
+    await retire.click();
+    await expect(results).toContainText("Keskeytetty");
+    await expect(results.locator("tbody th")).toHaveText(["K–1", "1–keskeytys"]);
+    await expect(results.locator("tbody tr").last().locator("td").nth(3)).toHaveText(
+      "10",
+    );
+    await expect(results.locator("#race-summary dd").last()).toHaveText("10 m");
+    await results.getByRole("button").click();
+    await checkRoute("Keskeytyskohta");
+    for (const asset of [
+      "/mesh/lippu2.babylon",
+      "/sammal.jpeg",
+      "/nurmi7.jpg",
+      "/10922-normal.jpg",
+    ]) {
       expect(loaded.has(asset), "Missing asset: " + asset).toBe(true);
     }
   } finally {
     expect.soft(errors, "Browser and resource errors").toEqual([]);
   }
+});
+
+test("Missing flag model reports a loading error instead of starting", async ({
+  page,
+}) => {
+  // A denied fullscreen request must still allow the game to load.
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = () => Promise.reject(new Error("Denied"));
+  });
+  await page.route("**/mesh/lippu2.babylon", (route) =>
+    route.fulfill({ status: 404, body: "Missing model" }),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "ALOITA" }).click();
+  await page.waitForFunction(() => window.__impivaara?.race.state === "error", null, {
+    timeout: 35000,
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__impivaara.ui.loadingDisplay.getControl().text),
+    )
+    .toContain("lippu2.babylon");
+});
+
+test("Menu waits for the player and offers instructions", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#renderCanvas")).toBeHidden();
+  await expect(page.getByRole("button", { name: "ALOITA" })).toBeEnabled();
+  for (const name of ["TULOKSET", "KIRJAUDU"])
+    await expect(page.getByRole("button", { name: new RegExp(name) })).toBeDisabled();
+  await page.getByRole("button", { name: "OHJEET" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  expect(await page.evaluate(() => window.__impivaara)).toBeUndefined();
 });
