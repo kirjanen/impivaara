@@ -7,6 +7,10 @@ PS4-tier or better graphich card is recommended.
 
 Currently the game is in early development phase. So keep waiting please...
 
+## Try it online
+
+[Launch Impivaara](https://kirjanen.github.io/impivaara/)
+
 ## Development
 
 Use Node.js 26 LTS and run `npm ci` after cloning.
