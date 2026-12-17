@@ -21,7 +21,9 @@ import Course from "./orienteering/Course.js";
 import Map from "./orienteering/Map.js";
 
 class Game {
-  constructor() {
+  /** @param {ReturnType<typeof import("./seeds.js").courseSeeds>} seeds */
+  constructor(seeds) {
+    this.seeds = seeds;
     const canvas = document.getElementById("renderCanvas");
     if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Missing #renderCanvas");
 
@@ -32,8 +34,12 @@ class Game {
     this.scene = scene;
     this.skybox = createSkyBox(scene);
 
-    this.terrain = new Terrain();
-    this.course = new Course(this.terrain.hm, config.terrain.waterLevel);
+    this.terrain = new Terrain(seeds.mapSeed);
+    this.course = new Course(
+      this.terrain.hm,
+      config.terrain.waterLevel,
+      seeds.courseSeed,
+    );
 
     this.race = new Race(this.course.flags, this.course.controls);
     const ribbon = this.terrain.createRibbon(scene);

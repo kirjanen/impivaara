@@ -1,11 +1,11 @@
 import { config } from "../config.js";
 
 /** Generate a closed, irregular stand on dry ground.
- * @param {number} x @param {number} z @param {number} radius */
-function outline(x, z, radius) {
-  const angle = Math.random() * Math.PI;
-  const phase = Math.random() * Math.PI * 2;
-  const ratio = 0.5 + 0.4 * Math.random();
+ * @param {number} x @param {number} z @param {number} radius @param {()=>number} random */
+function outline(x, z, radius, random) {
+  const angle = random() * Math.PI;
+  const phase = random() * Math.PI * 2;
+  const ratio = 0.5 + 0.4 * random();
   return Array.from({ length: 48 }, (_, i) => {
     const a = (i * Math.PI) / 24;
     const r =
@@ -34,20 +34,20 @@ function contains(points, x, z) {
 export class Thickets {
   /** @type {{x:number,z:number,radius:number,points:ReturnType<typeof outline>}[]} */
   patches = [];
-  /** @param {{getY:(x:number,z:number)=>number}} terrain */
-  constructor(terrain) {
+  /** @param {{getY:(x:number,z:number)=>number}} terrain @param {()=>number} random */
+  constructor(terrain, random) {
     const { size, waterLevel, minLandHeight } = config.terrain;
     const dry = waterLevel + minLandHeight;
     for (let attempt = 0; attempt < 400 && this.patches.length < 16; attempt++) {
-      const radius = 38 + Math.random() * 36;
-      const x = radius + Math.random() * (size - 2 * radius);
-      const z = radius + Math.random() * (size - 2 * radius);
+      const radius = 38 + random() * 36;
+      const x = radius + random() * (size - 2 * radius);
+      const z = radius + random() * (size - 2 * radius);
       if (
         terrain.getY(x, z) <= dry ||
         this.patches.some((p) => Math.hypot(x - p.x, z - p.z) < radius + p.radius)
       )
         continue;
-      const points = outline(x, z, radius);
+      const points = outline(x, z, radius, random);
       if (points.some((p) => terrain.getY(p.x, p.z) <= dry)) continue;
       this.patches.push({ x, z, radius, points });
     }

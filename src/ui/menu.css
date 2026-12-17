@@ -212,3 +212,78 @@ form button {
     );
   }
 }
+
+#account:enabled:hover,
+.auth-links button:hover {
+  color: #ff995d;
+}
+#account-name {
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #c2dfd8;
+}
+#auth {
+  width: min(92vw, 410px);
+  padding: clamp(20px, 5vw, 32px);
+}
+#auth label {
+  display: block;
+  margin: 16px 0 5px;
+  font-weight: 600;
+}
+#auth input {
+  width: 100%;
+  padding: 11px 12px;
+  font: inherit;
+  color: #fff;
+  background: #071923;
+  border: 1px solid #77919b;
+  border-radius: 6px;
+}
+#auth input:focus {
+  outline: 2px solid #ff995d;
+  outline-offset: 2px;
+}
+#auth-form div {
+  color: #c3d6df;
+  font-size: 14px;
+  margin-top: 6px;
+}
+#auth-form #auth-error:not(:empty) {
+  color: #ffae93;
+  margin-top: 14px;
+}
+.auth-links {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.auth-links button {
+  width: auto;
+  padding: 0 2px;
+  height: 40px;
+  letter-spacing: normal;
+  border: 0;
+}
+#auth-switch {
+  color: #ffab69;
+}
+#auth-cancel {
+  color: #c3d6df;
+}
+
+#linked-course {
+  max-width: min(86vw, 420px);
+  margin-top: 16px;
+  font-size: 14px;
+  color: #c3d6df;
+  overflow-wrap: anywhere;
+}
+#linked-course a {
+  display: block;
+  color: #ffb481;
+  margin-top: 6px;
+  text-underline-offset: 3px;
+}

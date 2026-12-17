@@ -217,3 +217,10 @@
     font-size: 13px;
   }
 }
+
+#course-link {
+  color: #ffb481;
+  font-size: 14px;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}

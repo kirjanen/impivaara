@@ -1,11 +1,14 @@
+import { randomStream } from "../seeds.js";
 import { mainland } from "../terrain/Mainland.js";
 import { config } from "../config.js";
 export default class Course {
   /**
    * @param {import("../terrain/HeightMap.js").default} heightMap
+   * @param {string} seed
    * @param {number} waterLevel
    */
-  constructor(heightMap, waterLevel) {
+  constructor(heightMap, waterLevel, seed) {
+    this.random = randomStream(seed, "controls");
     const hm = heightMap;
     const onLand = mainland(hm, waterLevel);
     const xs = hm.getXsize();
@@ -68,8 +71,8 @@ export default class Course {
   findControlPoint(hm, waterLevel, onLand, x1, z1, x2, z2) {
     const minHeight = waterLevel + config.terrain.minLandHeight;
     for (let attempt = 0; attempt < 100; attempt++) {
-      const x = Math.floor((x2 - x1) * Math.random() + x1);
-      const z = Math.floor((z2 - z1) * Math.random() + z1);
+      const x = Math.floor((x2 - x1) * this.random() + x1);
+      const z = Math.floor((z2 - z1) * this.random() + z1);
       if (hm.get(x, z) > minHeight && onLand(x, z)) return { x, z };
     }
     // Expand the search if this part of the course contains only islands.

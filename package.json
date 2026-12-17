@@ -3,8 +3,15 @@
   "version": "1.0.0",
   "description": "",
   "private": true,
+  "workspaces": [
+    "server"
+  ],
   "scripts": {
-    "dev": "vite",
+    "dev": "node dev.mjs",
+    "dev:web": "vite",
+    "server": "npm start --workspace impivaara-server",
+    "test:server": "npm test --workspace impivaara-server",
+    "db:migrate": "npm run migrate --workspace impivaara-server",
     "start": "vite --open",
     "build": "vite build",
     "watch": "vite build --watch",

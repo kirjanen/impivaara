@@ -31,13 +31,15 @@
               /></svg
             >TULOKSET <small>Tulossa</small>
           </button>
-          <button disabled>
+          <button id="account" disabled>
             <svg viewBox="0 0 24 24">
               <circle cx="12" cy="7" r="4" />
               <path d="M4 21a8 7 0 0 1 16 0" /></svg
-            >KIRJAUDU <small>Tulossa</small>
+            ><span id="account-action">KIRJAUDU</span
+            ><small id="account-name">Offline</small>
           </button>
         </div>
+        <div id="linked-course" hidden><span></span> <a href="./">Arvo uusi rata</a></div>
         <div role="status" id="status"></div>
       </section>
       <dialog aria-labelledby="title">
@@ -57,6 +59,43 @@
           rastilippua.
         </p>
         <form method="dialog"><button>SULJE</button></form>
+      </dialog>
+      <dialog id="auth" aria-labelledby="auth-title">
+        <h2 id="auth-title">Kirjaudu</h2>
+        <form method="dialog" id="auth-form">
+          <label for="username">Nimimerkki</label>
+          <input
+            id="username"
+            name="username"
+            autocomplete="username"
+            required
+            maxlength="48"
+            autofocus
+            aria-describedby="name-hint"
+          />
+          <div id="name-hint" hidden>
+            3–24 merkkiä. Käytä kirjaimia, numeroita, yhdysmerkkiä tai alaviivaa.
+          </div>
+          <label for="password">Salasana</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            maxlength="128"
+            required
+            aria-describedby="password-hint"
+          />
+          <div id="password-hint" hidden>
+            15–128 merkkiä. Voit käyttää pitkää salalausetta.
+          </div>
+          <div id="auth-error" role="alert"></div>
+          <button type="submit" id="auth-submit">KIRJAUDU</button>
+        </form>
+        <div class="auth-links">
+          <button id="auth-switch">Luo tunnus</button>
+          <button id="auth-cancel">Peruuta</button>
+        </div>
       </dialog>
     </main>
     <dialog id="results" aria-labelledby="results-title">
@@ -84,6 +123,7 @@
         Taulukon keskinopeus lasketaan ajan ja viivan pituuden perusteella. Viiva on
         rastien välinen suora matka kartalla.
       </p>
+      <a id="course-link"></a>
       <form method="dialog"><button>NÄYTÄ REITTI</button></form>
     </dialog>
     <dialog id="route-map" aria-labelledby="route-title">

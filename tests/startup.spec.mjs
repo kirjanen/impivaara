@@ -381,6 +381,37 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     );
     const pace = page.locator("#race-times strong").last();
     await expect(pace).toHaveText("—");
+    const fingerprint = () =>
+      page.evaluate(async () => {
+        const { terrain, course, instances, seeds } = window.__impivaara;
+        const hash = async (data) =>
+          Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)));
+        const objects = instances.map(({ mesh }) => [
+          mesh.name,
+          mesh.position.asArray(),
+          mesh.scaling.asArray(),
+          mesh.rotationQuaternion?.asArray() ?? mesh.rotation.asArray(),
+        ]);
+        return {
+          seeds,
+          controls: course.controls,
+          flags: course.flags,
+          start: course.start,
+          heights: await hash(new Float64Array(terrain.hm.h)),
+          ground: await hash(new Float64Array(terrain.surface.h)),
+          scenery: await hash(
+            new TextEncoder().encode(JSON.stringify([terrain.thickets.patches, objects])),
+          ),
+        };
+      });
+    const firstWorld = await fingerprint();
+    const practiceLink = await page.locator("#course-link").getAttribute("href");
+    expect(new URL(practiceLink).searchParams.get("mapSeed")).toBe(
+      firstWorld.seeds.mapSeed,
+    );
+    expect(new URL(practiceLink).searchParams.get("courseSeed")).toBe(
+      firstWorld.seeds.courseSeed,
+    );
     const restingDistance = await page.evaluate(() => window.__impivaara.map.translate.z);
     expect(restingDistance).toBeCloseTo(config.map.restingDistance);
     await page.keyboard.down("w");
@@ -615,11 +646,14 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await results.getByRole("button").click();
     await expect(page.locator("#start")).toBeEnabled();
     await expect(page.locator("#renderCanvas")).toBeHidden();
+    await page.goto(practiceLink);
+    await expect(page.locator("#linked-course")).toContainText(firstWorld.seeds.mapSeed);
     await page.locator("#start").click();
     await expect(page.locator("#renderCanvas")).toBeVisible({ timeout: 15000 });
     await expect(page.locator("#race-times")).toHaveCount(1);
     const retire = page.getByRole("button", { name: "Keskeytä" });
     await expect(retire).toBeVisible({ timeout: 20000 });
+    expect(await fingerprint()).toEqual(firstWorld);
     await visit(1);
     await expect(page.locator("#race-times output")).toBeVisible();
     await page.evaluate(() => {

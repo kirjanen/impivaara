@@ -1,15 +1,17 @@
+import { randomStream } from "../seeds.js";
 import { Axis, Space, Vector3 } from "@babylonjs/core/Maths/math";
 import { loadModel } from "../assets/ModelLoader.js";
 import { config } from "../config.js";
 /** @param {import("../terrain/Terrain.js").default} terrain
  * @param {import("../orienteering/Course.js").default} course
  * @param {number} radius
+ * @param {()=>number} random
  * @param {boolean} [dense] */
-function landPosition(terrain, course, radius, dense) {
+function landPosition(terrain, course, radius, random, dense) {
   const { size, waterLevel, minLandHeight } = config.terrain;
   for (let attempt = 0; attempt < 10000; attempt++) {
-    const x = size * Math.random(),
-      z = size * Math.random(),
+    const x = size * random(),
+      z = size * random(),
       y = terrain.getY(x, z);
     if (
       y > waterLevel + minLandHeight &&
@@ -39,11 +41,13 @@ export async function scatter(scene, terrain, course, spec) {
   );
   const { minScale = 0.3, maxScale = 2 } = spec;
   return Array.from({ length: spec.count }, (_, i) => {
+    // A clearing can move one object without reshuffling the whole forest.
+    const random = randomStream(terrain.seed, spec.name + ":" + i);
     const mesh = source.createInstance(spec.name + i);
-    const scale = minScale + (maxScale - minScale) * Math.random();
+    const scale = minScale + (maxScale - minScale) * random();
     mesh.scaling.scaleInPlace(scale);
-    mesh.rotate(Axis.Y, 2 * Math.PI * Math.random(), Space.WORLD);
-    mesh.position = landPosition(terrain, course, radius * scale, spec.dense);
+    mesh.rotate(Axis.Y, 2 * Math.PI * random(), Space.WORLD);
+    mesh.position = landPosition(terrain, course, radius * scale, random, spec.dense);
     mesh.position.y += spec.offset * scale;
     const distance = Math.min(2 * spec.distance * scale, spec.maxDistance ?? Infinity);
     return { mesh, distance };
