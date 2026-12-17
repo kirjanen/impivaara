@@ -104,6 +104,16 @@ export default class Map {
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, reso, reso);
 
+    ctx.fillStyle = "#b6e6a8";
+    for (const { points } of terrain.thickets.patches) {
+      ctx.beginPath();
+      ctx.moveTo(multi * points[0].x, reso - multi * points[0].z);
+      for (const point of points.slice(1))
+        ctx.lineTo(multi * point.x, reso - multi * point.z);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     const hm = terrain.hm;
     const water = this.waterLevel;
     const paths = hm.getPaths();

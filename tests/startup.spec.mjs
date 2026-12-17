@@ -131,6 +131,8 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
           game.instances.length ===
           forest.pines +
             forest.spruces +
+            Math.round(forest.pines * game.terrain.thickets.fraction) +
+            5 * Math.round(forest.spruces * game.terrain.thickets.fraction) +
             forest.rocks +
             forest.pebbles +
             game.course.controls.length +
@@ -199,6 +201,9 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       const pixels = ctx.getImageData(0, 0, map.resolution, map.resolution).data;
       const scale = map.resolution / terrain.size;
       const result = {
+        young: 0,
+        green: 0,
+        fraction: window.__impivaara.terrain.thickets.fraction,
         markers: 0,
         large: 0,
         small: 0,
@@ -216,15 +221,39 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
             mesh.material.needAlphaBlending()
           )
             throw new Error("Conifers must cut out transparent gaps between needles");
-          const scale = mesh.scaling.y;
-          const depth = (window.__impivaara.terrain.getY(x, z) - mesh.position.y) / scale;
+          const treeScale = mesh.scaling.y;
+          const dense = window.__impivaara.terrain.thickets.contains(x, z);
+          if (dense) {
+            result.young++;
+            const pixel =
+              4 *
+              (Math.floor(map.resolution - z * scale) * map.resolution +
+                Math.floor(x * scale));
+            if (
+              pixels[pixel] === 182 &&
+              pixels[pixel + 1] === 230 &&
+              pixels[pixel + 2] === 168
+            )
+              result.green++;
+          }
+          const depth =
+            (window.__impivaara.terrain.getY(x, z) - mesh.position.y) / treeScale;
+          const denseSpruce = dense && mesh.name.startsWith("spruce");
           const expectedDepth = mesh.name.startsWith("pine")
-            ? (5 * (4 - scale)) / (4 - 1.15)
-            : 0;
+            ? Math.min(5, (5 * (4 - treeScale)) / (4 - 1.15))
+            : denseSpruce
+              ? 0.55
+              : 0;
           if (Math.abs(depth - expectedDepth) > 0.0001)
             throw new Error("Unexpected tree planting depth");
           const budget = mesh.name.startsWith("pine") ? 242 : 566;
-          if (mesh.scaling.y < 1.15 || mesh.scaling.y > 4)
+          if (
+            denseSpruce
+              ? treeScale < 1.05 || treeScale > 1.6
+              : dense
+                ? treeScale < 0.55 || treeScale > 1
+                : treeScale < 1.15 || treeScale > 4
+          )
             throw new Error("Unexpected tree scale");
           if (
             mesh.sourceMesh.getTotalIndices() > budget * 3 ||
@@ -263,7 +292,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
             Math.max(-minimum.z, maximum.z) * mesh.scaling.z,
           );
           if (
-            course.flags.some(
+            [...course.flags, ...course.controls].some(
               (flag) => Math.hypot(flag.x - x, flag.z - z) < game.flagClearance + radius,
             )
           )
@@ -297,6 +326,13 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       }
       return { ...result, count: course.controls.length };
     }, config);
+    expect(layout.fraction).toBeGreaterThan(0);
+    expect(layout.young).toBe(
+      2 *
+        (Math.round(config.forest.pines * layout.fraction) +
+          3 * Math.round(config.forest.spruces * layout.fraction)),
+    );
+    expect(layout.green).toBeGreaterThan(layout.young * 0.5);
     expect(layout.pebbles).toBe(config.forest.pebbles);
     expect(layout.large).toBe(
       Math.round(config.forest.rocks * config.rocks.largeFraction),

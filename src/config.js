@@ -15,7 +15,7 @@ export const config = {
     countdownSeconds: 5,
     goSeconds: 1,
     punchRadius: 3,
-    flagClearance: 4,
+    flagClearance: 1,
     flagOffset: 2.5,
     flagHeight: 0.7,
   },
