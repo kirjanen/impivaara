@@ -11,6 +11,10 @@ export default class Hud {
     this.loadingDisplay = new LoadingDisplay();
     this.clockDisplay = new ClockDisplay();
 
+    this.startSignal = document.createElement("output");
+    this.startSignal.id = "start-signal";
+    this.startSignal.hidden = true;
+    document.body.append(this.startSignal);
     this.retire = document.createElement("button");
     this.retire.id = "retire";
     this.retire.textContent = "Keskeytä";
@@ -28,16 +32,25 @@ export default class Hud {
    * @param {import("@babylonjs/core").Vector3} position
    * @param {import("../orienteering/Race.js").Race} race
    * @param {number|null} pace
+   * @param {number} bpm
    */
-  update(engine, position, race, pace) {
+  update(engine, position, race, pace, bpm) {
     this.fpsDisplay.updateFps(engine);
     this.posDisplay.updatePos(position.x, position.y, position.z);
-    this.loadingDisplay.setText(race.message);
+    const starting =
+      race.state === GameState.COUNTDOWN ||
+      (race.state === GameState.RUNNING && !race.previous);
+    this.loadingDisplay.setText(starting ? "" : race.message);
+    const signal = starting ? race.message : "";
+    if (this.startSignal.textContent !== signal) {
+      this.startSignal.textContent = signal;
+      this.startSignal.hidden = !signal;
+    }
     if (
       [GameState.RUNNING, GameState.PAUSED, GameState.FINISHED].some(
         (state) => state === race.state,
       )
     )
-      this.clockDisplay.update(race, race.state === GameState.RUNNING ? pace : null);
+      this.clockDisplay.update(race, race.state === GameState.RUNNING ? pace : null, bpm);
   }
 }

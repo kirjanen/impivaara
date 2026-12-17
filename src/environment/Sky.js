@@ -13,13 +13,13 @@ export default function createSkyBox(scene) {
   skybox.material = skyMaterial;
 
   skyMaterial.disableLighting = true;
-  skyMaterial.reflectionTexture = new CubeTexture("pimee", scene, [
-    "_px.jpg",
-    "_py.jpg",
-    "_pz.jpg",
-    "_nx.jpg",
-    "_py.jpg",
-    "_nz.jpg",
+  skyMaterial.reflectionTexture = new CubeTexture("sunset/sky", scene, [
+    "_px.webp",
+    "_py.webp",
+    "_pz.webp",
+    "_nx.webp",
+    "_ny.webp",
+    "_nz.webp",
   ]);
   skyMaterial.reflectionTexture.coordinatesMode = Texture.SKYBOX_MODE;
 

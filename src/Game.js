@@ -56,7 +56,7 @@ class Game {
     scene.registerBeforeRender(() => this.update());
   }
   update() {
-    this.player.update();
+    this.player.update(this.race.state === GameState.RUNNING);
     this.limitDistances();
     this.undergrowth?.update(this.player.camera.position);
     const { camera } = this.player;
@@ -74,7 +74,13 @@ class Game {
       this.course.controls[i + 1],
       this.player.stride,
     );
-    this.ui.update(this.engine, camera.position, this.race, this.player.pace.seconds);
+    this.ui.update(
+      this.engine,
+      camera.position,
+      this.race,
+      this.player.pace.seconds,
+      this.player.heart.bpm,
+    );
   }
   async loadEnvironment() {
     const { scene, terrain, course } = this;
@@ -109,6 +115,7 @@ class Game {
       this.engine.stopRenderLoop();
       this.player.camera.detachControl();
       this.ui.retire.remove();
+      this.ui.startSignal.remove();
       const results = () => {
         this.ui.clockDisplay.panel.remove();
         showResults(this.race, () => showRoute(this.race, this.map, returnToMenu));

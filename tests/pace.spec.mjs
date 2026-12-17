@@ -68,10 +68,24 @@ test("faster travel increases stride frequency and amplitude, stopping clears mo
       expect(Math.abs(offset)).toBe(0);
     return [peaks, bounce, roll, side];
   }
-  const slow = sample(5),
-    fast = sample(18);
+  const slow = sample(1.25),
+    fast = sample(4.75);
   slow.forEach((value, i) => {
     expect(value).toBeGreaterThan(0);
     expect(fast[i]).toBeGreaterThan(value);
   });
+});
+
+test("Map drifts both ways beyond step sway and realigns at rest", () => {
+  const stride = new Stride();
+  const angles = [];
+  for (let i = 0; i < 600; i++) {
+    stride.update(4.75 / 60, 1000 / 60);
+    angles.push((stride.mapTilt * 180) / Math.PI);
+  }
+  expect(Math.min(...angles)).toBeLessThan(-3);
+  expect(Math.max(...angles)).toBeGreaterThan(3);
+  expect(Math.max(...angles.map(Math.abs))).toBeLessThan(7.1);
+  stride.update(0, 16);
+  expect(stride.mapTilt).toBe(0);
 });

@@ -54,7 +54,10 @@
   }
 }
 
+#start-signal,
 #race-times output {
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
   position: fixed;
   top: 50%;
   left: 50%;

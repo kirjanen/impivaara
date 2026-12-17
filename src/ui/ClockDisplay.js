@@ -36,12 +36,12 @@ export default class ClockDisplay {
     this.shownTime = -1;
     this.total = column("Kokonaisaika");
     this.current = column("Nykyinen väli");
-    this.previous = column("Edellinen väli");
+    this.heart = column("SYKE");
     this.pace = column("min/km");
     this.panel.append(
       this.total.cell,
       this.current.cell,
-      this.previous.cell,
+      this.heart.cell,
       this.pace.cell,
     );
     this.punch = document.createElement("output");
@@ -50,10 +50,23 @@ export default class ClockDisplay {
     document.body.append(this.panel);
   }
   /** @param {import("../orienteering/Race.js").Race} race
-   * @param {number|null} pace */
-  update(race, pace) {
+   * @param {number|null} pace
+   * @param {number} bpm */
+  update(race, pace, bpm) {
     const reading = formatPace(pace);
     if (this.pace.value.textContent !== reading) this.pace.value.textContent = reading;
+    const pulse = Math.round(bpm);
+    if (this.heart.value.textContent !== String(pulse)) {
+      this.heart.value.textContent = String(pulse);
+      this.heart.value.style.color =
+        pulse < 150
+          ? "#82ed99"
+          : pulse < 170
+            ? "#ffe064"
+            : pulse < 185
+              ? "#ff9d47"
+              : "#ff6060";
+    }
     const tick = Math.floor(race.elapsed / 10);
     if (this.shownTime === tick && this.shownSplits === race.splits.length) return;
     this.shownTime = tick;
@@ -78,9 +91,5 @@ export default class ClockDisplay {
     this.punch.hidden = finished || !previous;
     if (previous && !finished)
       this.punch.textContent = "✓ Rasti " + previous.control + " leimattu";
-    this.previous.label.textContent = previous
-      ? "Edellinen " + leg(previous.control)
-      : "Edellinen";
-    this.previous.value.textContent = formatTime(previous?.legTime ?? null);
   }
 }

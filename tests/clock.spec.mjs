@@ -90,3 +90,17 @@ test("retiring before the first punch freezes the partial leg without a finish",
   expect(race.distance).toBe(5);
   expect(race.splits).toHaveLength(0);
 });
+
+test("Five second countdown and start signal follow the race clock", () => {
+  const clock = new RaceClock();
+  clock.countdown(0);
+  for (let n = 5; n >= 1; n--) {
+    expect(clock.message).toBe("Lähtöön " + n + " s");
+    expect(clock.elapsed).toBe(0);
+    clock.update((6 - n) * 1000);
+  }
+  expect(clock.message).toBe("Lähde!");
+  expect(clock.state).toBe(GameState.RUNNING);
+  clock.update(6000);
+  expect(clock.message).toBe("");
+});

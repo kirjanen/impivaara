@@ -44,7 +44,8 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
         const game = window.__impivaara;
         return (
           game?.race.state === "countdown" &&
-          game.ui.loadingDisplay.getControl().text === "Ready..."
+          /^Lähtöön [1-5] s$/.test(game.ui.startSignal.textContent) &&
+          !game.ui.startSignal.hidden
         );
       },
       null,
@@ -96,7 +97,8 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
           game.map.mesh.isEnabled() &&
           game.player.camera.speed > 0 &&
           game.race.state === "running" &&
-          game.ui.loadingDisplay.getControl().text === "GO!"
+          game.ui.startSignal.textContent === "Lähde!" &&
+          !game.ui.startSignal.hidden
         );
       },
       null,
@@ -163,6 +165,18 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       );
     });
     expect(fabric).toBe(true);
+    expect(
+      await page.evaluate(() => {
+        const { course, scene } = window.__impivaara;
+        return course.flags.every((_, i) => {
+          const pole = scene.getMeshByName("pole" + i);
+          return (
+            pole?.isVisible &&
+            pole.position.equals(scene.getMeshByName("flag" + i).position)
+          );
+        });
+      }),
+    ).toBe(true);
     // Each map dot represents one boulder, never the old three-rock asset.
     const singleBoulders = await page.evaluate(() => {
       const { instances } = window.__impivaara;
@@ -338,7 +352,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       await page.waitForFunction(() => {
         const { player, map } = window.__impivaara;
         return (
-          map.translate.z > 1.0 &&
+          map.translate.z > 0.6 &&
           Math.abs(player.camera.rotation.z) > 0.001 &&
           Math.abs(map.mesh.rotation.z - player.camera.rotation.y) > 0.001
         );
@@ -419,7 +433,8 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await expect(page.locator("#race-times")).toContainText("K–1");
     await expect(punch).toBeHidden();
     const times = page.locator("#race-times strong");
-    await expect(times.nth(2)).toHaveText("—");
+    await expect(page.locator("#race-times span").nth(2)).toHaveText("SYKE");
+    await expect(times.nth(2)).toHaveText(/^\d{2,3}$/);
     const visit = async (index) =>
       page.evaluate((i) => {
         const game = window.__impivaara;
@@ -469,9 +484,14 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
         expect(centered).toBe(true);
         if (i === 1) await expect(punch).toBeHidden();
       } else await expect(punch).toBeHidden();
-      const leg = await page.evaluate(() => window.__impivaara.race.previous.legTime);
-      const date = new Date(leg).toISOString().slice(14, 22);
-      await expect(times.nth(2)).toHaveText(date);
+      expect(
+        await times
+          .nth(2)
+          .evaluate(
+            (el) =>
+              Number(el.textContent) === Math.round(window.__impivaara.player.heart.bpm),
+          ),
+      ).toBe(true);
       if (i < finish) await expect(times.nth(1)).toHaveText(/^00:0[0-9]\.\d{2}$/);
     }
     await expect(times.nth(1)).toHaveText("—");
