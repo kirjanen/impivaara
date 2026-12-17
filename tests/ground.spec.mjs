@@ -26,11 +26,11 @@ test("map edges stop outward movement and allow sliding", () => {
 
 test("wading and swimming scale speed and eye height with depth", () => {
   for (const [depth, speed, eyes] of [
-    [-1, 1, 3],
-    [0, 1, 2],
-    [0.7, 0.55, 1.3],
-    [1.4, 0.1, 0.6],
-    [5, 0.1, 0.6],
+    [-1, 1, 2.6],
+    [0, 1, 1.6],
+    [0.56, 0.55, 1.04],
+    [1.12, 0.1, 0.48],
+    [5, 0.1, 0.48],
   ]) {
     const hm = strip(Array(5).fill(4 - depth));
     const ground = new GroundMovement(hm, { x: 2, z: 0.5 }, 4);
@@ -44,7 +44,7 @@ test("wading and swimming scale speed and eye height with depth", () => {
   }
 });
 test("crossing a lake slows the player and restores full speed on land", () => {
-  const ground = new GroundMovement(strip([0, -2, -2, 0, 1, 1]), { x: 0, z: 0.5 });
+  const ground = new GroundMovement(strip([0, -2, -2, 0, 0, 0]), { x: 0, z: 0.5 });
   const p = { x: 4, z: 0.5 };
   ground.move(p);
   expect(p.x).toBeGreaterThan(0);
@@ -64,4 +64,25 @@ test("course excludes islands separated by water", () => {
   expect(dry(0, 0)).toBe(false);
   expect(dry(1, 1)).toBe(false);
   expect(dry(4, 1)).toBe(true);
+});
+
+test("Only uphill movement slows, capped at 40% and multiplied by fatigue", () => {
+  for (const [grade, factor] of [
+    [-0.5, 1],
+    [0, 1],
+    [0.1, 0.9],
+    [0.2, 0.8],
+    [0.4, 0.6],
+    [1, 0.6],
+  ]) {
+    const hm = strip([2, 2 + grade, 2 + grade * 2]);
+    const ground = new GroundMovement(hm, { x: 0, z: 0 });
+    const p = { x: 1, z: 0 };
+    ground.move(p, 0.85);
+    expect(p.x).toBeCloseTo(0.85 * factor);
+    expect(ground.ascent).toBeCloseTo(Math.max(0, p.x * grade));
+    p.z = 1;
+    ground.move(p);
+    expect(p.z).toBeCloseTo(1);
+  }
 });

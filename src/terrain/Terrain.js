@@ -1,3 +1,4 @@
+import { Thickets } from "../environment/Thickets.js";
 import { forestFloor, surfaceHeight } from "./Surface.js";
 import { config } from "../config.js";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -44,6 +45,7 @@ class Terrain {
 
     this.hm = hm;
     this.surface = forestFloor(hm, config.terrain.waterLevel);
+    this.thickets = new Thickets(this);
   }
 
   /**

@@ -14,14 +14,15 @@ export default function createCamera(canvas, scene, eye, target) {
   // Keep the horizon level when pitch and yaw change after stride roll returns to zero.
   camera.updateUpVectorFromRotation = true;
   camera.inputs.removeByType("FreeCameraKeyboardMoveInput");
-  camera.inputs.add(new RunningInput());
+  const input = new RunningInput();
+  camera.inputs.add(input);
   camera.keysUp.push("W".charCodeAt(0));
   camera.keysLeft.push("A".charCodeAt(0));
   camera.keysDown.push("S".charCodeAt(0));
   camera.keysRight.push("D".charCodeAt(0));
   camera.attachControl(canvas, true);
-  camera.minZ = 0.5;
+  camera.minZ = 0.2; // Keep the nearby paper visible when looking past its edge.
   camera.speed = 0; // Movement unlocks when the race clock starts.
   new FxaaPostProcess("fxaa", 1, camera);
-  return camera;
+  return { camera, input };
 }

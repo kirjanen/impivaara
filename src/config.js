@@ -1,6 +1,6 @@
 export const config = {
   terrain: { size: 1024, waterLevel: 0, minLandHeight: 5 },
-  forest: { pines: 1600, spruces: 2000, rocks: 300, pebbles: 240 },
+  forest: { pines: 1600, spruces: 2000, rocks: 150, pebbles: 120 },
   rocks: {
     largeFraction: 0.2,
     pebbleMin: 0.3,
@@ -9,22 +9,23 @@ export const config = {
     maxScale: 2.5,
     largeScale: 1.8,
   },
-  player: { speed: 0.6, eyeHeight: 2, swimEyeRatio: 0.3, swimSpeedRatio: 0.1 },
+  player: { speed: 0.15, eyeHeight: 1.6, swimEyeRatio: 0.3, swimSpeedRatio: 0.1 },
   headLight: { angle: Math.PI / 3, range: 80, intensity: 0.8 },
   game: {
     countdownSeconds: 5,
     goSeconds: 1,
     punchRadius: 3,
-    flagClearance: 4,
+    flagClearance: 1,
     flagOffset: 2.5,
     flagHeight: 0.7,
   },
   map: {
     resolution: 4096,
-    paperSize: 0.7,
-    restingDistance: 0.9,
-    runningDistance: 1.28,
+    paperSize: 0.49,
+    pitchDegrees: 42,
+    restingDistance: 0.54,
+    runningDistance: 1.152,
     rockRadius: { small: 3.25, large: 5 },
-    showPlayer: true,
+    showPlayer: false,
   },
 };

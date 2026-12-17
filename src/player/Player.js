@@ -1,3 +1,4 @@
+import { HeartRate } from "./HeartRate.js";
 import { Vector3 } from "@babylonjs/core/Maths/math";
 import { Stride } from "./Stride.js";
 import { GroundMovement } from "./GroundMovement.js";
@@ -13,7 +14,7 @@ export default class Player {
    * @param {Vector3} target
    */
   constructor(canvas, scene, terrain, start, target) {
-    this.ground = new GroundMovement(terrain.surface, start);
+    this.ground = new GroundMovement(terrain.surface, start, undefined, terrain.hm);
     this.groundHeight = terrain.getY(start.x, start.z);
     this.headLight = new HeadLight(scene);
     const eye = new Vector3(
@@ -21,18 +22,28 @@ export default class Player {
       this.ground.cameraHeight(this.groundHeight),
       start.z,
     );
-    this.camera = createCamera(canvas, scene, eye, target);
+    const { camera, input } = createCamera(canvas, scene, eye, target);
+    this.camera = camera;
+    this.input = input;
+    this.heart = new HeartRate();
     this.stride = new Stride();
     this.pace = new Pace(this.camera.position);
   }
-  update() {
+  /** @param {boolean} running */
+  update(running) {
     const { position } = this.camera;
     const { x, z } = this.ground;
-    const height = this.ground.move(position);
-    this.stride.update(
-      Math.hypot(position.x - x, position.z - z),
-      this.camera.getEngine().getDeltaTime(),
-    );
+    const height = this.ground.move(position, this.heart.speedFactor);
+    const distance = Math.hypot(position.x - x, position.z - z);
+    const milliseconds = this.camera.getEngine().getDeltaTime();
+    this.stride.update(distance, milliseconds);
+    if (running) {
+      const effort =
+        distance > 0 && this.input.effort > 0
+          ? Math.max(this.input.effort, this.ground.immersion)
+          : 0;
+      this.heart.update(milliseconds / 1000, effort, this.ground.ascent);
+    }
     this.camera.rotation.z = this.stride.roll;
     this.pace.update(position);
     if (height <= this.ground.waterLevel) {

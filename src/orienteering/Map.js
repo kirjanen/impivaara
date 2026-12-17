@@ -1,3 +1,4 @@
+import { depressionTicks } from "./DepressionTicks.js";
 import { config } from "../config.js";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -103,6 +104,16 @@ export default class Map {
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, reso, reso);
 
+    ctx.fillStyle = "#b6e6a8";
+    for (const { points } of terrain.thickets.patches) {
+      ctx.beginPath();
+      ctx.moveTo(multi * points[0].x, reso - multi * points[0].z);
+      for (const point of points.slice(1))
+        ctx.lineTo(multi * point.x, reso - multi * point.z);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     const hm = terrain.hm;
     const water = this.waterLevel;
     const paths = hm.getPaths();
@@ -122,6 +133,10 @@ export default class Map {
         }
         ctx.lineTo(multi * path[0].x, reso - multi * path[0].z);
 
+        for (const { x, z, endX, endZ } of depressionTicks(path)) {
+          ctx.moveTo(multi * x, reso - multi * z);
+          ctx.lineTo(multi * endX, reso - multi * endZ);
+        }
         ctx.stroke();
       } else if (height === water && path[0].x > 20) {
         // Musta rantaviiva, älä piirrä tämän alapuolisisa käyriä.
@@ -272,12 +287,19 @@ export default class Map {
     const kx = this.paperSize / 2 - (this.paperSize * mx) / config.terrain.size;
     const kz = this.paperSize / 2 - (this.paperSize * mz) / config.terrain.size;
 
+    // Centre the leg in paper coordinates so it stays centred at any pitch.
+    this.translate.x = kx;
+    this.translate.y = kz;
     const yaw = camera.rotation.y;
-    this.mesh.rotation.set(Math.PI / 2.5, yaw, yaw + stride.mapTilt);
+    this.mesh.rotation.set(
+      (config.map.pitchDegrees * Math.PI) / 180,
+      yaw,
+      yaw + stride.mapTilt,
+    );
     this.mesh.position.set(
-      camera.position.x + kx + Math.cos(yaw) * stride.mapSide,
+      camera.position.x + Math.cos(yaw) * stride.mapSide,
       camera.position.y + stride.mapLift,
-      camera.position.z + kz - Math.sin(yaw) * stride.mapSide,
+      camera.position.z - Math.sin(yaw) * stride.mapSide,
     );
     const { restingDistance, runningDistance } = config.map;
     const target =

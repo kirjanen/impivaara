@@ -17,7 +17,7 @@ export class RaceClock {
   countdown(now = performance.now()) {
     this.startTime = now + config.game.countdownSeconds * 1000;
     this.state = GameState.COUNTDOWN;
-    this.message = "Ready...";
+    this.update(now);
   }
   /** @param {string} message */
   fail(message) {
@@ -25,11 +25,17 @@ export class RaceClock {
     this.message = message;
   }
   update(now = performance.now()) {
-    if (this.state === GameState.COUNTDOWN && now >= this.startTime)
+    if (this.state === GameState.COUNTDOWN) {
+      const seconds = Math.ceil((this.startTime - now) / 1000);
+      if (seconds > 0) {
+        this.message = "Lähtöön " + seconds + " s";
+        return;
+      }
       this.state = GameState.RUNNING;
+    }
     if (this.state !== GameState.RUNNING) return;
     this.elapsed = now - this.startTime;
-    this.message = this.elapsed < config.game.goSeconds * 1000 ? "GO!" : "";
+    this.message = this.elapsed < config.game.goSeconds * 1000 ? "Lähde!" : "";
   }
   pause(now = performance.now()) {
     if (this.state !== GameState.RUNNING) return;
