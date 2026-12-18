@@ -32,6 +32,7 @@ export default class ClockDisplay {
     this.panel.id = "race-times";
     this.panel.setAttribute("aria-label", "Ajanotto");
     this.panel.hidden = true;
+    this.punchUntil = 0;
     this.shownSplits = -1;
     this.shownTime = -1;
     this.total = column("Kokonaisaika");
@@ -72,7 +73,7 @@ export default class ClockDisplay {
     this.shownTime = tick;
     this.total.value.textContent = formatTime(race.elapsed);
     this.current.value.textContent = formatTime(race.currentTime);
-    if (!this.punch.hidden && race.currentTime !== null && race.currentTime >= 1500)
+    if (!this.punch.hidden && performance.now() >= this.punchUntil)
       this.punch.hidden = true;
     if (this.shownSplits === race.splits.length) return;
     this.shownSplits = race.splits.length;
@@ -89,6 +90,7 @@ export default class ClockDisplay {
       : "Väli " + leg(race.legIndex + 1);
     const previous = race.previous;
     this.punch.hidden = finished || !previous;
+    this.punchUntil = performance.now() + 1500;
     if (previous && !finished)
       this.punch.textContent = "✓ Rasti " + previous.control + " leimattu";
   }

@@ -21,7 +21,9 @@ import Course from "./orienteering/Course.js";
 import Map from "./orienteering/Map.js";
 
 class Game {
-  constructor() {
+  /** @param {ReturnType<typeof import("./seeds.js").courseSeeds>} seeds */
+  constructor(seeds) {
+    this.seeds = seeds;
     const canvas = document.getElementById("renderCanvas");
     if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Missing #renderCanvas");
 
@@ -32,8 +34,12 @@ class Game {
     this.scene = scene;
     this.skybox = createSkyBox(scene);
 
-    this.terrain = new Terrain();
-    this.course = new Course(this.terrain.hm, config.terrain.waterLevel);
+    this.terrain = new Terrain(seeds.mapSeed);
+    this.course = new Course(
+      this.terrain.hm,
+      config.terrain.waterLevel,
+      seeds.courseSeed,
+    );
 
     this.race = new Race(this.course.flags, this.course.controls);
     const ribbon = this.terrain.createRibbon(scene);
@@ -52,20 +58,22 @@ class Game {
     );
     this.player = new Player(canvas, scene, this.terrain, this.course.start, target);
 
-    this.ui = new Hud();
+    this.race.setSpeed(2);
+    this.ui = new Hud(this.race);
     scene.registerBeforeRender(() => this.update());
   }
   update() {
-    this.player.update(this.race.state === GameState.RUNNING);
+    this.player.update(this.race.state === GameState.RUNNING, this.race.speed);
     this.limitDistances();
     this.undergrowth?.update(this.player.camera.position);
     const { camera } = this.player;
     const awaitingStart = this.race.state === GameState.COUNTDOWN;
     this.race.track(camera.position);
+    this.player.pace.update(camera.position, this.race.elapsed);
     if (awaitingStart && this.race.state === GameState.RUNNING) {
       camera.speed = config.player.speed;
       this.map.mesh.setEnabled(true);
-      this.ui.retire.hidden = false;
+      this.ui.controls.hidden = false;
     }
     const i = this.race.legIndex;
     this.map.move(
@@ -108,13 +116,15 @@ class Game {
         Vector3.DistanceSquared(mesh.position, this.player.camera.position) <
         distance * distance;
   }
-  /** @param {()=>void} returnToMenu */
-  start(returnToMenu) {
+  /** @param {()=>void} returnToMenu
+   * @param {(finished:boolean,race:Race,rocks:number[][])=>void} onEnd */
+  start(returnToMenu, onEnd) {
     void this.loadEnvironment();
     const endRace = () => {
+      onEnd(this.race.state === GameState.FINISHED, this.race, this.map.rockMarkers);
       this.engine.stopRenderLoop();
       this.player.camera.detachControl();
-      this.ui.retire.remove();
+      this.ui.controls.remove();
       this.ui.startSignal.remove();
       const results = () => {
         this.ui.clockDisplay.panel.remove();

@@ -1,51 +1,23 @@
+import { randomStream } from "../seeds.js";
 import { Thickets } from "../environment/Thickets.js";
 import { forestFloor, surfaceHeight } from "./Surface.js";
 import { config } from "../config.js";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { Vector3 } from "@babylonjs/core/Maths/math";
-import HeightMap from "./HeightMap.js";
+import { elevation } from "./Elevation.js";
 
 class Terrain {
-  constructor() {
-    const hm32 = new HeightMap(32, 32);
-    hm32.randomize();
-    hm32.setEdge(0.5);
-    hm32.smooth(5);
-    hm32.multiply(15.0);
-
-    const hm128 = new HeightMap(128, 128);
-    hm128.randomize();
-    hm128.setEdge(0.5);
-    hm128.multiply(2.0);
-    hm128.addHeightMap(hm32);
-    hm128.smooth(5);
-    hm128.multiply(3.0);
-
-    const hm256 = new HeightMap(256, 256);
-    hm256.randomize();
-    hm256.setEdge(0.5);
-    hm256.multiply(0.5);
-    hm256.addHeightMap(hm128);
-    hm256.smooth(5);
-    hm256.multiply(1.0);
-
-    const hm = new HeightMap(config.terrain.size, config.terrain.size);
-    hm.randomize();
-    hm.setEdge(0.5);
-    hm.multiply(0.4);
-    hm.addHeightMap(hm256);
-    hm.smooth(6);
-    hm.multiply(5.0);
-
-    // Adjust to that 10% is under zero (water)
-    const max = hm.getMax();
-    const min = hm.getMin();
-
-    hm.decrease(min + 0.3 * (max - min));
-
+  /** @param {string} seed */
+  constructor(seed) {
+    this.seed = seed;
+    const hm = elevation(seed);
     this.hm = hm;
-    this.surface = forestFloor(hm, config.terrain.waterLevel);
-    this.thickets = new Thickets(this);
+    this.surface = forestFloor(
+      hm,
+      config.terrain.waterLevel,
+      randomStream(seed, "ground"),
+    );
+    this.thickets = new Thickets(this, randomStream(seed, "thickets"));
   }
 
   /**

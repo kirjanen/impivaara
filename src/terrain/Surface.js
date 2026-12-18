@@ -1,3 +1,4 @@
+import { randomStream } from "../seeds.js";
 import HeightMap from "./HeightMap.js";
 /** Follow the two triangles of each terrain ribbon cell.
  * @param {import("./HeightMap.js").default} hm
@@ -19,15 +20,12 @@ export function surfaceHeight(hm, x, z) {
  * @param {import("./HeightMap.js").default} base
  * @param {number} waterLevel
  */
-export function forestFloor(base, waterLevel) {
+export function forestFloor(base, waterLevel, random = randomStream("0", "ground")) {
   const width = base.getXsize(),
     depth = base.getZsize();
   const result = new HeightMap(width, depth);
   const h = result.h;
   const original = base.h;
-  // Local random stream so detailing a course never changes its controls or trees.
-  let seed = 8147;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let n = 0; n < (width * depth) / 12; n++) {
     const cx = random() * (width - 1),
       cz = random() * (depth - 1);

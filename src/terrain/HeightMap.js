@@ -13,11 +13,12 @@ export default class HeightMap {
     this.zs = zs;
   }
 
-  randomize() {
+  /** @param {()=>number} random */
+  randomize(random) {
     const { h, xs, zs } = this;
     for (let x = 0; x < xs; x++) {
       for (let z = 0; z < zs; z++) {
-        h[x + z * xs] = Math.random();
+        h[x + z * xs] = random();
       }
     }
   }
@@ -290,3 +291,5 @@ export default class HeightMap {
     return res;
   }
 }
+
+export { HeightMap };

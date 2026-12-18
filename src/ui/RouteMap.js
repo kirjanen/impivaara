@@ -15,26 +15,7 @@ export function showRoute(race, map, returnToMenu) {
   if (!ctx) throw new Error("Reittikartan piirto epäonnistui");
   const paper = /** @type {CanvasRenderingContext2D} */ (map.paperTexture.getContext());
   ctx.drawImage(paper.canvas, 0, 0, size, size);
-  const scale = size / config.terrain.size;
-  ctx.scale(scale, scale);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.beginPath();
-  for (const { x, z } of race.route) ctx.lineTo(x, config.terrain.size - z);
-  ctx.lineWidth = 7;
-  ctx.strokeStyle = "#ffffffbb";
-  ctx.stroke();
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = "#d51a35";
-  ctx.stroke();
-  const end = race.lastPosition;
-  ctx.beginPath();
-  ctx.arc(end.x, config.terrain.size - end.z, 10, 0, Math.PI * 2);
-  ctx.fillStyle = "#082838";
-  ctx.fill();
-  ctx.strokeStyle = "white";
-  ctx.lineWidth = 3;
-  ctx.stroke();
+  drawRoute(ctx, size, race.route, race.lastPosition);
   dialog.addEventListener(
     "close",
     () => {
@@ -44,4 +25,28 @@ export function showRoute(race, map, returnToMenu) {
     { once: true },
   );
   dialog.showModal();
+}
+
+/** @param {CanvasRenderingContext2D} ctx @param {number} size @param {{x:number,z:number}[]} route @param {{x:number,z:number}} end */
+export function drawRoute(ctx, size, route, end) {
+  const scale = size / config.terrain.size;
+  ctx.scale(scale, scale);
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (const { x, z } of route) ctx.lineTo(x, config.terrain.size - z);
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = "#ffffffbb";
+  ctx.stroke();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#d51a35";
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(end.x, config.terrain.size - end.z, 10, 0, Math.PI * 2);
+  ctx.fillStyle = "#082838";
+  ctx.fill();
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = 3;
+  ctx.stroke();
 }

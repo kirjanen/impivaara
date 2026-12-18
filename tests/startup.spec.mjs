@@ -32,7 +32,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
   });
 
   await page.goto("/");
-  await page.getByRole("button", { name: "ALOITA" }).click();
+  await page.getByRole("button", { name: "HARJOITUS" }).click();
   await expect(page.locator("#renderCanvas")).toBeVisible({ timeout: 30000 });
   await expect(page.locator("#menu")).toHaveCount(0);
   const fullscreen = () =>
@@ -104,6 +104,14 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       null,
       { timeout: 10000 },
     );
+    const normal = page.getByRole("button", { name: "1X", exact: true });
+    const fast = page.getByRole("button", { name: "2X", exact: true });
+    await expect(fast).toHaveAttribute("aria-pressed", "true");
+    await normal.click();
+    expect(await page.evaluate(() => window.__impivaara.race.speed)).toBe(1);
+    await expect(page.locator("#renderCanvas")).toBeFocused();
+    await fast.click();
+    expect(await page.evaluate(() => window.__impivaara.race.speed)).toBe(2);
     const clock = await page.evaluate(
       () => window.__impivaara.ui.clockDisplay.total.value.textContent,
     );
@@ -381,6 +389,37 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     );
     const pace = page.locator("#race-times strong").last();
     await expect(pace).toHaveText("—");
+    const fingerprint = () =>
+      page.evaluate(async () => {
+        const { terrain, course, instances, seeds } = window.__impivaara;
+        const hash = async (data) =>
+          Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)));
+        const objects = instances.map(({ mesh }) => [
+          mesh.name,
+          mesh.position.asArray(),
+          mesh.scaling.asArray(),
+          mesh.rotationQuaternion?.asArray() ?? mesh.rotation.asArray(),
+        ]);
+        return {
+          seeds,
+          controls: course.controls,
+          flags: course.flags,
+          start: course.start,
+          heights: await hash(new Float64Array(terrain.hm.h)),
+          ground: await hash(new Float64Array(terrain.surface.h)),
+          scenery: await hash(
+            new TextEncoder().encode(JSON.stringify([terrain.thickets.patches, objects])),
+          ),
+        };
+      });
+    const firstWorld = await fingerprint();
+    const practiceLink = await page.locator("#course-link").getAttribute("href");
+    expect(new URL(practiceLink).searchParams.get("mapSeed")).toBe(
+      firstWorld.seeds.mapSeed,
+    );
+    expect(new URL(practiceLink).searchParams.get("courseSeed")).toBe(
+      firstWorld.seeds.courseSeed,
+    );
     const restingDistance = await page.evaluate(() => window.__impivaara.map.translate.z);
     expect(restingDistance).toBeCloseTo(config.map.restingDistance);
     await page.keyboard.down("w");
@@ -465,6 +504,42 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       });
     }
 
+    await test.step("Hold to run and drag to turn on a touchscreen", async () => {
+      const session = await page.context().newCDPSession(page);
+      const origin = await page.evaluate(() => {
+        const { position, rotation } = window.__impivaara.player.camera;
+        return { x: position.x, z: position.z, yaw: rotation.y };
+      });
+      try {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: 400, y: 260 }],
+        });
+        await page.waitForFunction(() => window.__impivaara.player.input.effort > 0);
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: 510, y: 260 }],
+        });
+        await page.waitForFunction(
+          (p) => {
+            const { position, rotation } = window.__impivaara.player.camera;
+            return (
+              Math.abs(rotation.y - p.yaw) > 0.01 &&
+              Math.hypot(position.x - p.x, position.z - p.z) > 0.4
+            );
+          },
+          origin,
+          { timeout: 5000 },
+        );
+      } finally {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+        await session.detach();
+      }
+      await page.waitForFunction(() => window.__impivaara.player.input.effort === 0);
+    });
     const punch = page.locator("#race-times output");
     await expect(page.locator("#race-times")).toContainText("K–1");
     await expect(punch).toBeHidden();
@@ -615,11 +690,15 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await results.getByRole("button").click();
     await expect(page.locator("#start")).toBeEnabled();
     await expect(page.locator("#renderCanvas")).toBeHidden();
+    await page.goto(practiceLink);
+    await expect(page.locator("#linked-course")).toContainText(firstWorld.seeds.mapSeed);
     await page.locator("#start").click();
     await expect(page.locator("#renderCanvas")).toBeVisible({ timeout: 15000 });
     await expect(page.locator("#race-times")).toHaveCount(1);
     const retire = page.getByRole("button", { name: "Keskeytä" });
     await expect(retire).toBeVisible({ timeout: 20000 });
+    await expect(fast).toHaveAttribute("aria-pressed", "true");
+    expect(await fingerprint()).toEqual(firstWorld);
     await visit(1);
     await expect(page.locator("#race-times output")).toBeVisible();
     await page.evaluate(() => {
@@ -661,7 +740,7 @@ test("Missing flag model reports a loading error instead of starting", async ({
     route.fulfill({ status: 404, body: "Missing model" }),
   );
   await page.goto("/");
-  await page.getByRole("button", { name: "ALOITA" }).click();
+  await page.getByRole("button", { name: "HARJOITUS" }).click();
   await page.waitForFunction(() => window.__impivaara?.race.state === "error", null, {
     timeout: 35000,
   });
@@ -675,9 +754,11 @@ test("Missing flag model reports a loading error instead of starting", async ({
 test("Menu waits for the player and offers instructions", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#renderCanvas")).toBeHidden();
-  await expect(page.getByRole("button", { name: "ALOITA" })).toBeEnabled();
-  for (const name of ["TULOKSET", "KIRJAUDU"])
-    await expect(page.getByRole("button", { name: new RegExp(name) })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "HARJOITUS" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "TULOKSET" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /KIRJAUDU/ })).toBeDisabled();
+  await expect(page.locator("h1")).toHaveCSS("user-select", "none");
+  await expect(page.locator("h1")).toHaveCSS("cursor", "default");
   await page.getByRole("button", { name: "OHJEET" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");

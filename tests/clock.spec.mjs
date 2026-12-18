@@ -104,3 +104,25 @@ test("Five second countdown and start signal follow the race clock", () => {
   clock.update(6000);
   expect(clock.message).toBe("");
 });
+
+test("Speed switches scale only future race time including splits", () => {
+  const race = new Race([
+    { x: 0, z: 0 },
+    { x: 20, z: 0 },
+    { x: 40, z: 0 },
+  ]);
+  race.setSpeed(2);
+  race.countdown(0);
+  race.track({ x: 0, z: 0 }, 4999);
+  expect(race.elapsed).toBe(0);
+  race.track({ x: 20, z: 0 }, 6000);
+  expect(race.elapsed).toBe(2000);
+  race.setSpeed(1, 6500);
+  expect(race.elapsed).toBe(3000);
+  race.pause(7500);
+  race.resume(9500);
+  race.setSpeed(2, 10000);
+  race.track({ x: 40, z: 0 }, 10500);
+  expect(race.elapsed).toBe(5500);
+  expect(race.previous.legTime).toBe(3500);
+});

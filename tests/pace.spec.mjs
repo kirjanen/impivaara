@@ -4,15 +4,13 @@ import { speedFactor, runningFactor, Pace } from "../src/player/Pace.js";
 
 test("Pitch scales horizontal speed linearly outside the optimal range", () => {
   for (const [angle, factor] of [
-    [-90, 0.5],
-    [-35, 0.75],
-    [0, 10 / 11],
+    [-90, 0],
+    [-55, 0.5],
+    [-20, 1],
+    [0, 1],
     [20, 1],
-    [35, 1],
-    [50, 1],
-    [60, 0.75],
-    [70, 0.5],
-    [90, 0.5],
+    [55, 0.5],
+    [90, 0],
   ]) {
     expect(speedFactor(angle)).toBeCloseTo(factor);
   }
@@ -29,16 +27,16 @@ test("Pace uses distance along the route, ignoring height and showing idle", () 
 });
 
 test("backward, sideways and diagonal movement multiply the pitch factor", () => {
-  expect(runningFactor(35, 1e-8, 1)).toBeCloseTo(1);
-  expect(runningFactor(35, 1e-8, -1)).toBeCloseTo(0.3);
-  expect(runningFactor(70, 0, -1)).toBeCloseTo(0.15);
+  expect(runningFactor(20, 1e-8, 1)).toBeCloseTo(1);
+  expect(runningFactor(20, 1e-8, -1)).toBeCloseTo(0.3);
+  expect(runningFactor(55, 0, -1)).toBeCloseTo(0.15);
   for (const sign of [-1, 1]) {
-    expect(runningFactor(35, sign, 1e-8)).toBeCloseTo(0.3);
-    expect(runningFactor(70, sign, 0)).toBeCloseTo(0.15);
-    expect(runningFactor(35, sign, 1)).toBeCloseTo(0.7);
-    expect(runningFactor(70, sign, 1)).toBeCloseTo(0.35);
-    expect(runningFactor(35, sign, -1)).toBeCloseTo(0.3);
-    expect(runningFactor(70, sign, -1)).toBeCloseTo(0.15);
+    expect(runningFactor(20, sign, 1e-8)).toBeCloseTo(0.3);
+    expect(runningFactor(55, sign, 0)).toBeCloseTo(0.15);
+    expect(runningFactor(20, sign, 1)).toBeCloseTo(0.7);
+    expect(runningFactor(55, sign, 1)).toBeCloseTo(0.35);
+    expect(runningFactor(20, sign, -1)).toBeCloseTo(0.3);
+    expect(runningFactor(55, sign, -1)).toBeCloseTo(0.15);
   }
 });
 

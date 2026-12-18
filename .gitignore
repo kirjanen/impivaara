@@ -11,3 +11,12 @@ Connections_incoming.txt
 # Playwright
 /test-results/
 /playwright-report/
+
+# Backend runtime data and secrets
+/server/data/
+*.db
+*.db-*
+*.sqlite*
+.env
+.env.*
+!.env.example

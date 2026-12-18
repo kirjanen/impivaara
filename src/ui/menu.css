@@ -2,10 +2,20 @@
   box-sizing: border-box;
 }
 body {
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
   margin: 0;
   background: #06151d;
   color: #faf8eb;
   font-family: "Segoe UI", sans-serif;
+}
+input,
+textarea,
+[contenteditable="true"] {
+  cursor: text;
+  -webkit-user-select: text;
+  user-select: text;
 }
 canvas,
 main {
@@ -211,4 +221,294 @@ form button {
       transparent 85%
     );
   }
+}
+
+#account:enabled:hover,
+.auth-links button:hover {
+  color: #ff995d;
+}
+#account-name {
+  max-width: 48%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #c2dfd8;
+}
+#auth {
+  width: min(92vw, 410px);
+  padding: clamp(20px, 5vw, 32px);
+}
+#auth label {
+  display: block;
+  margin: 16px 0 5px;
+  font-weight: 600;
+}
+#auth input {
+  width: 100%;
+  padding: 11px 12px;
+  font: inherit;
+  color: #fff;
+  background: #071923;
+  border: 1px solid #77919b;
+  border-radius: 6px;
+}
+#auth input:focus {
+  outline: 2px solid #ff995d;
+  outline-offset: 2px;
+}
+#auth-form div {
+  color: #c3d6df;
+  font-size: 14px;
+  margin-top: 6px;
+}
+#auth-form #auth-error:not(:empty) {
+  color: #ffae93;
+  margin-top: 14px;
+}
+.auth-links {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.auth-links button {
+  width: auto;
+  padding: 0 2px;
+  height: 40px;
+  letter-spacing: normal;
+  border: 0;
+}
+#auth-switch {
+  color: #ffab69;
+}
+#auth-cancel {
+  color: #c3d6df;
+}
+
+#linked-course {
+  max-width: min(86vw, 420px);
+  margin-top: 16px;
+  font-size: 14px;
+  color: #c3d6df;
+  overflow-wrap: anywhere;
+}
+#linked-course a {
+  display: block;
+  color: #ffb481;
+  margin-top: 6px;
+  text-underline-offset: 3px;
+}
+
+:is(#courses, #achievements):enabled small {
+  display: none;
+}
+:is(#courses, #achievements):enabled:hover {
+  color: #ff995d;
+}
+#course-picker,
+:is(#standings, #awards, #legs),
+#saved-route {
+  padding: clamp(14px, 3vw, 26px);
+  max-height: 94dvh;
+  width: min(94vw, 480px);
+}
+#course-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.day-row {
+  display: grid;
+  grid-template-columns: 1fr 48px;
+  gap: 7px;
+}
+.day-row button,
+#course-start {
+  height: clamp(40px, 7vh, 54px);
+  border: 1px solid #7295a65c;
+  border-radius: 7px;
+  background: #193a49;
+  letter-spacing: normal;
+  gap: 5px;
+}
+.day-row button:disabled {
+  background: #091e29;
+  color: #a6bbc4;
+}
+.day-row button:enabled:hover {
+  border-color: #ff995d;
+}
+.day-row small {
+  color: #8edfc3;
+}
+.day-row :disabled small {
+  color: inherit;
+}
+.day-row button:nth-child(2) {
+  justify-content: center;
+  color: #ffb36b;
+}
+.day-row.today button:first-child {
+  border-color: #ff995d;
+}
+#course-info:empty,
+:is(#standings, #awards, #legs) p:empty {
+  display: none;
+}
+.course-note,
+#course-info,
+:is(#standings, #awards, #legs) p {
+  font-size: 14px;
+  color: #c3d6df;
+}
+#course-start {
+  background: #ff843e;
+  color: #131d20;
+  justify-content: center;
+}
+#course-picker form button,
+#confirm-course form button,
+:is(#standings, #awards, #legs) form button,
+#saved-route form button {
+  background: transparent;
+  color: #ffb481;
+  margin-top: 6px;
+  height: 38px;
+}
+:is(#standings, #awards, #legs) {
+  width: min(96vw, 780px);
+}
+.standing-scroll {
+  overflow: auto;
+  max-height: 60dvh;
+}
+:is(#standings, #awards, #legs) table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(12px, 2.4vw, 15px);
+}
+:is(#standings, #awards, #legs) th,
+:is(#standings, #awards, #legs) td {
+  text-align: right;
+  padding: 8px 5px;
+  border-bottom: 1px solid #ffffff26;
+  white-space: nowrap;
+}
+:is(#standings, #awards, #legs) :is(td, th):nth-child(2) {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 55px;
+}
+:is(#standings, #awards, #legs) td button {
+  font-size: inherit;
+  color: #ffb481;
+  letter-spacing: 0;
+  border: none;
+  text-decoration: underline;
+  height: 32px;
+  padding: 0;
+  justify-content: end;
+}
+#saved-route {
+  width: min(96vw, calc(92dvh - 75px));
+  padding: 12px;
+}
+#saved-route h2 {
+  font-size: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#saved-route canvas {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 8px;
+  border-radius: 5px;
+}
+@media (max-width: 420px) {
+  .day-row button {
+    font-size: 13px;
+    padding: 0 7px;
+  }
+  .day-row small {
+    font-size: 11px;
+  }
+  :is(#standings, #awards, #legs) {
+    padding: 10px;
+  }
+  :is(#standings, #awards, #legs) td,
+  :is(#standings, #awards, #legs) th {
+    padding: 7px 3px;
+  }
+}
+
+.day-row button:only-child {
+  grid-column: 1/-1;
+}
+#my-awards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  font-size: 14px;
+}
+#my-awards div {
+  background: #193a49;
+  border-radius: 8px;
+  text-align: center;
+  padding: 12px 4px;
+}
+#my-awards strong {
+  display: block;
+  font-size: 26px;
+  margin-top: 6px;
+}
+#awards .me {
+  background: #193a49;
+  color: #ffb481;
+  font-weight: bold;
+}
+#awards .standing-scroll {
+  max-height: 35dvh;
+}
+#awards :is(td, th):first-child {
+  text-align: left;
+}
+#awards :is(td, th):nth-child(2) {
+  min-width: 0;
+  text-align: right;
+}
+#standings td span {
+  margin-left: 4px;
+}
+
+#compare-legs {
+  justify-content: center;
+  height: 42px;
+  margin-top: 12px;
+  border-radius: 6px;
+  background: #193a49;
+  color: #ffb481;
+}
+#compare-legs:disabled {
+  opacity: 0.6;
+}
+#compare-legs:hover {
+  background: #254f60;
+}
+#legs thead th {
+  position: sticky;
+  top: 0;
+  background: #102e40;
+}
+#legs tbody th {
+  text-align: left;
+  color: #ffb481;
+  background: #193a49;
+}
+#legs .fastest td:nth-child(3) {
+  color: #8edfc3;
+  font-weight: bold;
 }

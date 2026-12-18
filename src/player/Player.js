@@ -27,15 +27,16 @@ export default class Player {
     this.input = input;
     this.heart = new HeartRate();
     this.stride = new Stride();
-    this.pace = new Pace(this.camera.position);
+    this.pace = new Pace(this.camera.position, 0);
   }
-  /** @param {boolean} running */
-  update(running) {
+  /** @param {boolean} running
+   * @param {number} speed */
+  update(running, speed) {
     const { position } = this.camera;
     const { x, z } = this.ground;
-    const height = this.ground.move(position, this.heart.speedFactor);
+    const height = this.ground.move(position, this.heart.speedFactor * speed);
     const distance = Math.hypot(position.x - x, position.z - z);
-    const milliseconds = this.camera.getEngine().getDeltaTime();
+    const milliseconds = this.camera.getEngine().getDeltaTime() * speed;
     this.stride.update(distance, milliseconds);
     if (running) {
       const effort =
@@ -45,7 +46,6 @@ export default class Player {
       this.heart.update(milliseconds / 1000, effort, this.ground.ascent);
     }
     this.camera.rotation.z = this.stride.roll;
-    this.pace.update(position);
     if (height <= this.ground.waterLevel) {
       this.groundHeight = height;
       position.y = this.ground.cameraHeight(height);

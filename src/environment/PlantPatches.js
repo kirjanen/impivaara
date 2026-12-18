@@ -2,8 +2,8 @@ import { config } from "../config.js";
 
 export const tileSize = 8;
 export const species = [
-  { name: "bilberry", min: 0.15, max: 0.4 },
-  { name: "lingonberry", min: 0.1, max: 0.25 },
+  { name: "bilberry", min: 0.225, max: 0.6 },
+  { name: "lingonberry", min: 0.15, max: 0.375 },
   { name: "grass", min: 0.15, max: 0.6 },
 ];
 
@@ -55,7 +55,8 @@ export function growTile(tx, tz, mask, terrain, course) {
         continue;
       const height = min + random() * (max - min);
       const yaw = random() * Math.PI * 2;
-      const range = height >= 0.33 && random() < 0.42 ? 40 : 16 + 9 * random();
+      const range =
+        height >= (kind === 2 ? 0.33 : 0.495) && random() < 0.42 ? 40 : 16 + 9 * random();
       plants.push({
         x,
         y,

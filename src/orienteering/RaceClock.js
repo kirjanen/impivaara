@@ -13,9 +13,18 @@ export class RaceClock {
   state = GameState.LOADING;
   startTime = 0;
   elapsed = 0;
+  speed = 1;
+  lastTick = 0;
+  /** @param {number} speed */
+  setSpeed(speed, now = performance.now()) {
+    if (speed !== 1 && speed !== 2) throw new RangeError("Invalid game speed");
+    if (this.state === GameState.RUNNING) this.update(now);
+    this.speed = speed;
+  }
   message = "Loading...";
   countdown(now = performance.now()) {
     this.startTime = now + config.game.countdownSeconds * 1000;
+    this.lastTick = this.startTime;
     this.state = GameState.COUNTDOWN;
     this.update(now);
   }
@@ -34,8 +43,9 @@ export class RaceClock {
       this.state = GameState.RUNNING;
     }
     if (this.state !== GameState.RUNNING) return;
-    this.elapsed = now - this.startTime;
-    this.message = this.elapsed < config.game.goSeconds * 1000 ? "Lähde!" : "";
+    this.elapsed += (now - this.lastTick) * this.speed;
+    this.lastTick = now;
+    this.message = now - this.startTime < config.game.goSeconds * 1000 ? "Lähde!" : "";
   }
   pause(now = performance.now()) {
     if (this.state !== GameState.RUNNING) return;
@@ -45,7 +55,8 @@ export class RaceClock {
   }
   resume(now = performance.now()) {
     if (this.state !== GameState.PAUSED) return;
-    this.startTime = now - this.elapsed;
+    this.startTime += now - this.lastTick;
+    this.lastTick = now;
     this.state = GameState.RUNNING;
     this.update(now);
   }

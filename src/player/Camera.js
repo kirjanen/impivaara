@@ -21,6 +21,7 @@ export default function createCamera(canvas, scene, eye, target) {
   camera.keysDown.push("S".charCodeAt(0));
   camera.keysRight.push("D".charCodeAt(0));
   camera.attachControl(canvas, true);
+  input.bindTouch(canvas);
   camera.minZ = 0.2; // Keep the nearby paper visible when looking past its edge.
   camera.speed = 0; // Movement unlocks when the race clock starts.
   new FxaaPostProcess("fxaa", 1, camera);
