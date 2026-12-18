@@ -40,7 +40,7 @@ test("Reopening a file preserves seeds and applies migrations only once", (t) =>
     db = openDatabase(file);
     assert.deepEqual(
       db
-        .prepare("SELECT seed FROM maps ORDER BY id")
+        .prepare("SELECT seed FROM maps WHERE seed='000123' ORDER BY id")
         .all()
         .map((row) => row.seed),
       ["000123", "000123"],

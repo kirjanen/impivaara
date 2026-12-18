@@ -21,13 +21,13 @@ export function randomStream(seed, layer) {
 export function courseSeeds(params) {
   const version = params.get("generatorVersion");
   if (version !== null && version !== String(generatorVersion))
-    throw new Error("Tätä rataversiota ei tueta.");
+    throw new RangeError("Tätä rataversiota ei tueta.");
   /** @param {string} key */
   function read(key) {
     const value = params.get(key);
     if (value === null) return String(crypto.getRandomValues(new Uint32Array(1))[0]);
     if (!/^\d{1,20}$/.test(value))
-      throw new Error("Siemenluvun tulee sisältää 1–20 numeroa.");
+      throw new RangeError("Siemenluvun tulee sisältää 1–20 numeroa.");
     return value;
   }
   return { mapSeed: read("mapSeed"), courseSeed: read("courseSeed"), generatorVersion };

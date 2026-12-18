@@ -32,7 +32,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
   });
 
   await page.goto("/");
-  await page.getByRole("button", { name: "ALOITA" }).click();
+  await page.getByRole("button", { name: "HARJOITUS" }).click();
   await expect(page.locator("#renderCanvas")).toBeVisible({ timeout: 30000 });
   await expect(page.locator("#menu")).toHaveCount(0);
   const fullscreen = () =>
@@ -104,6 +104,14 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       null,
       { timeout: 10000 },
     );
+    const normal = page.getByRole("button", { name: "1X", exact: true });
+    const fast = page.getByRole("button", { name: "2X", exact: true });
+    await expect(fast).toHaveAttribute("aria-pressed", "true");
+    await normal.click();
+    expect(await page.evaluate(() => window.__impivaara.race.speed)).toBe(1);
+    await expect(page.locator("#renderCanvas")).toBeFocused();
+    await fast.click();
+    expect(await page.evaluate(() => window.__impivaara.race.speed)).toBe(2);
     const clock = await page.evaluate(
       () => window.__impivaara.ui.clockDisplay.total.value.textContent,
     );
@@ -653,6 +661,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await expect(page.locator("#race-times")).toHaveCount(1);
     const retire = page.getByRole("button", { name: "Keskeytä" });
     await expect(retire).toBeVisible({ timeout: 20000 });
+    await expect(fast).toHaveAttribute("aria-pressed", "true");
     expect(await fingerprint()).toEqual(firstWorld);
     await visit(1);
     await expect(page.locator("#race-times output")).toBeVisible();
@@ -695,7 +704,7 @@ test("Missing flag model reports a loading error instead of starting", async ({
     route.fulfill({ status: 404, body: "Missing model" }),
   );
   await page.goto("/");
-  await page.getByRole("button", { name: "ALOITA" }).click();
+  await page.getByRole("button", { name: "HARJOITUS" }).click();
   await page.waitForFunction(() => window.__impivaara?.race.state === "error", null, {
     timeout: 35000,
   });
@@ -709,9 +718,11 @@ test("Missing flag model reports a loading error instead of starting", async ({
 test("Menu waits for the player and offers instructions", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#renderCanvas")).toBeHidden();
-  await expect(page.getByRole("button", { name: "ALOITA" })).toBeEnabled();
-  for (const name of ["TULOKSET", "KIRJAUDU"])
-    await expect(page.getByRole("button", { name: new RegExp(name) })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "HARJOITUS" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "TULOKSET" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /KIRJAUDU/ })).toBeDisabled();
+  await expect(page.locator("h1")).toHaveCSS("user-select", "none");
+  await expect(page.locator("h1")).toHaveCSS("cursor", "default");
   await page.getByRole("button", { name: "OHJEET" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");

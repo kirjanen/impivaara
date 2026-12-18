@@ -1,0 +1,83 @@
+import { ascent, settle, achievements } from "./awards.js";
+import { gzipSync, gunzipSync } from "node:zlib";
+import { elevation } from "../../src/terrain/Elevation.js";
+import { Course } from "../../src/orienteering/Course.js";
+import { config } from "../../src/config.js";
+
+const coordinate = (n) => Number.isFinite(n) && n >= 0 && n <= config.terrain.size;
+export function validateResult(body, attempt) {
+  const { elapsed, distance, route, rocks } = body ?? {};
+  if (
+    !Number.isSafeInteger(elapsed) ||
+    elapsed < 1 ||
+    !Number.isFinite(distance) ||
+    distance <= 0 ||
+    !Array.isArray(route) ||
+    route.length < 2 ||
+    route.length > 100000 ||
+    !Array.isArray(rocks) ||
+    rocks.length > 500 ||
+    !rocks.every(
+      (p) =>
+        Array.isArray(p) &&
+        p.length === 3 &&
+        coordinate(p[0]) &&
+        coordinate(p[1]) &&
+        [0, 1].includes(p[2]),
+    )
+  )
+    return null;
+  const map = elevation(attempt.mapSeed);
+  const course = new Course(map, config.terrain.waterLevel, attempt.courseSeed);
+  let previous = course.start,
+    travel = 0,
+    next = 1;
+  for (const p of route) {
+    if (!Array.isArray(p) || p.length !== 2 || !p.every(coordinate)) return null;
+    const [x, z] = p;
+    const step = Math.hypot(previous.x - x, previous.z - z);
+    if (step > 30) return null;
+    travel += step;
+    previous = { x, z };
+    const flag = course.flags[next];
+    if (flag && Math.hypot(flag.x - x, flag.z - z) <= config.game.punchRadius + 0.02)
+      next++;
+  }
+  if (
+    next !== course.flags.length ||
+    Math.abs(travel - distance) > Math.max(5, distance * 0.05) ||
+    distance > elapsed * 0.012 + 5
+  )
+    return null;
+  return {
+    ascent: ascent(map, route),
+    elapsed,
+    distance,
+    data: gzipSync(JSON.stringify({ route, rocks })),
+  };
+}
+
+export async function resultRoutes(app) {
+  const db = app.db;
+  const ranked =
+    db.prepare(`SELECT a.id AS attemptId,u.username,r.elapsed_ms AS elapsed,r.distance,r.ascent,r.medal,r.pioneer,r.lowest,r.shortest,
+ RANK() OVER(ORDER BY r.elapsed_ms/10) AS rank
+ FROM results r JOIN attempts a ON a.id=r.attempt_id JOIN users u ON u.id=a.user_id
+ WHERE a.course_id=? AND a.mode='competition' AND a.status='finished'
+ ORDER BY r.elapsed_ms,a.id`);
+  app.get("/courses/:id/results", async (request) => {
+    settle(db);
+    return { results: ranked.all(request.params.id) };
+  });
+  app.get("/achievements", async (request) => achievements(db, request.player.id));
+  const getRoute =
+    db.prepare(`SELECT r.route,m.seed AS mapSeed,c.course_seed AS courseSeed,m.generator_version AS generatorVersion
+ FROM results r JOIN attempts a ON a.id=r.attempt_id JOIN courses c ON c.id=a.course_id JOIN maps m ON m.id=c.map_id
+ WHERE a.id=? AND a.mode='competition' AND a.status='finished'`);
+  app.get("/attempts/:id/route", async (request, reply) => {
+    const row = getRoute.get(request.params.id);
+    if (!row) return reply.code(404).send({ error: "route_not_found" });
+    const { route, ...seeds } = row;
+    return { ...seeds, ...JSON.parse(gunzipSync(route).toString()) };
+  });
+}

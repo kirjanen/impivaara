@@ -92,3 +92,5 @@ export default class Course {
     throw new Error("Rastille ei löytynyt kuivaa paikkaa.");
   }
 }
+
+export { Course };

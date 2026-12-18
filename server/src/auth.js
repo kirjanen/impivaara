@@ -1,3 +1,4 @@
+import { courses } from "./courses.js";
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import { argon2, randomBytes, createHash, timingSafeEqual } from "node:crypto";
@@ -56,9 +57,9 @@ export async function auth(app, { secureCookies }) {
     }
   });
 
-  app.get("/me", async (request) => ({
-    user: lookup.get(current(request), Date.now()) ?? null,
-  }));
+  const getUser = (request) => lookup.get(current(request), Date.now()) ?? null;
+  app.register(courses, { getUser });
+  app.get("/me", async (request) => ({ user: getUser(request) }));
 
   app.post("/auth/logout", async (request, reply) => {
     remove.run(current(request), Date.now());

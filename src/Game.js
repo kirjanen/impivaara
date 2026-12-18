@@ -58,20 +58,22 @@ class Game {
     );
     this.player = new Player(canvas, scene, this.terrain, this.course.start, target);
 
-    this.ui = new Hud();
+    this.race.setSpeed(2);
+    this.ui = new Hud(this.race);
     scene.registerBeforeRender(() => this.update());
   }
   update() {
-    this.player.update(this.race.state === GameState.RUNNING);
+    this.player.update(this.race.state === GameState.RUNNING, this.race.speed);
     this.limitDistances();
     this.undergrowth?.update(this.player.camera.position);
     const { camera } = this.player;
     const awaitingStart = this.race.state === GameState.COUNTDOWN;
     this.race.track(camera.position);
+    this.player.pace.update(camera.position, this.race.elapsed);
     if (awaitingStart && this.race.state === GameState.RUNNING) {
       camera.speed = config.player.speed;
       this.map.mesh.setEnabled(true);
-      this.ui.retire.hidden = false;
+      this.ui.controls.hidden = false;
     }
     const i = this.race.legIndex;
     this.map.move(
@@ -114,13 +116,15 @@ class Game {
         Vector3.DistanceSquared(mesh.position, this.player.camera.position) <
         distance * distance;
   }
-  /** @param {()=>void} returnToMenu */
-  start(returnToMenu) {
+  /** @param {()=>void} returnToMenu
+   * @param {(finished:boolean,race:Race,rocks:number[][])=>void} onEnd */
+  start(returnToMenu, onEnd) {
     void this.loadEnvironment();
     const endRace = () => {
+      onEnd(this.race.state === GameState.FINISHED, this.race, this.map.rockMarkers);
       this.engine.stopRenderLoop();
       this.player.camera.detachControl();
-      this.ui.retire.remove();
+      this.ui.controls.remove();
       this.ui.startSignal.remove();
       const results = () => {
         this.ui.clockDisplay.panel.remove();

@@ -6,15 +6,16 @@ import { config } from "../config.js";
  * @param {import("../orienteering/Course.js").default} course
  * @param {number} radius
  * @param {()=>number} random
+ * @param {number} minHeight
  * @param {boolean} [dense] */
-function landPosition(terrain, course, radius, random, dense) {
-  const { size, waterLevel, minLandHeight } = config.terrain;
+function landPosition(terrain, course, radius, random, minHeight, dense) {
+  const { size, waterLevel } = config.terrain;
   for (let attempt = 0; attempt < 10000; attempt++) {
     const x = size * random(),
       z = size * random(),
       y = terrain.getY(x, z);
     if (
-      y > waterLevel + minLandHeight &&
+      y > waterLevel + minHeight &&
       course.isClear(x, z, radius) &&
       (dense === undefined || terrain.thickets.contains(x, z) === dense)
     )
@@ -26,7 +27,7 @@ function landPosition(terrain, course, radius, random, dense) {
  * @param {import("@babylonjs/core").Scene} scene
  * @param {import("../terrain/Terrain.js").default} terrain
  * @param {import("../orienteering/Course.js").default} course
- * @param {{mesh:string | import("@babylonjs/core").Mesh,name:string,count:number,offset:number,distance:number,maxDistance?:number,minScale?:number,maxScale?:number,dense?:boolean}} spec
+ * @param {{mesh:string | import("@babylonjs/core").Mesh,name:string,count:number,offset:number,distance:number,maxDistance?:number,minScale?:number,maxScale?:number,minHeight?:number,dense?:boolean}} spec
  */
 export async function scatter(scene, terrain, course, spec) {
   const source =
@@ -47,7 +48,14 @@ export async function scatter(scene, terrain, course, spec) {
     const scale = minScale + (maxScale - minScale) * random();
     mesh.scaling.scaleInPlace(scale);
     mesh.rotate(Axis.Y, 2 * Math.PI * random(), Space.WORLD);
-    mesh.position = landPosition(terrain, course, radius * scale, random, spec.dense);
+    mesh.position = landPosition(
+      terrain,
+      course,
+      radius * scale,
+      random,
+      spec.minHeight ?? config.terrain.minLandHeight,
+      spec.dense,
+    );
     mesh.position.y += spec.offset * scale;
     const distance = Math.min(2 * spec.distance * scale, spec.maxDistance ?? Infinity);
     return { mesh, distance };

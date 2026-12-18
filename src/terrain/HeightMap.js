@@ -291,3 +291,5 @@ export default class HeightMap {
     return res;
   }
 }
+
+export { HeightMap };

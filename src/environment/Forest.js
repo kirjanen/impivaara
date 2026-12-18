@@ -17,12 +17,14 @@ export async function loadForest(scene, terrain, course) {
     const { normal, small } = thickets.counts(spec.count, stand.density);
     const mature = await scatter(scene, terrain, course, {
       ...spec,
+      minHeight: config.forest.minTreeHeightAboveWater,
       ...sizes,
       count: normal,
       dense: false,
     });
     const young = await scatter(scene, terrain, course, {
       ...spec,
+      minHeight: config.forest.minTreeHeightAboveWater,
       name: spec.name + "Young",
       offset: stand.offset,
       minScale: stand.minScale,

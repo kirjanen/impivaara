@@ -5,7 +5,8 @@ import LoadingDisplay from "./LoadingDisplay.js";
 import ClockDisplay from "./ClockDisplay.js";
 import { GameState } from "../orienteering/RaceClock.js";
 export default class Hud {
-  constructor() {
+  /** @param {import("../orienteering/Race.js").Race} race */
+  constructor(race) {
     this.fpsDisplay = new FpsDisplay();
     this.posDisplay = new PositionDisplay();
     this.loadingDisplay = new LoadingDisplay();
@@ -18,8 +19,30 @@ export default class Hud {
     this.retire = document.createElement("button");
     this.retire.id = "retire";
     this.retire.textContent = "Keskeytä";
-    this.retire.hidden = true;
-    document.body.append(this.retire);
+    this.controls = document.createElement("div");
+    this.controls.id = "race-controls";
+    this.controls.hidden = true;
+    const speeds = document.createElement("div");
+    speeds.setAttribute("role", "group");
+    speeds.setAttribute("aria-label", "Pelinopeus");
+    const buttons = [1, 2].map((speed) => {
+      const button = document.createElement("button");
+      button.textContent = speed + "X";
+      button.setAttribute("aria-pressed", String(speed === race.speed));
+      // Keep held movement keys active when switching speed with the mouse.
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("click", () => {
+        if (race.state !== GameState.RUNNING) return;
+        race.setSpeed(speed);
+        document.getElementById("renderCanvas")?.focus({ preventScroll: true });
+        for (const other of buttons)
+          other.setAttribute("aria-pressed", String(other === button));
+      });
+      return button;
+    });
+    speeds.append(...buttons);
+    this.controls.append(speeds, this.retire);
+    document.body.append(this.controls);
 
     // Näytöt
     const advancedTexture = AdvancedDynamicTexture.CreateFullscreenUI("myUI");

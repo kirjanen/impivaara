@@ -1,3 +1,4 @@
+import { setupCourses, beginAttempt, endAttempt, CourseError } from "./ui/Courses.js";
 import { courseLink, courseSeeds } from "./seeds.js";
 import { setupAccount } from "./ui/Account.js";
 import { drawLandscape } from "./ui/landscape.js";
@@ -33,30 +34,57 @@ async function exitGameFullscreen() {
   }
 }
 
-start.addEventListener("click", async () => {
+start.addEventListener("click", () => launch());
+setupCourses(launch);
+
+/** @param {import("./ui/Courses.js").CourseEntry} [course] */
+async function launch(course) {
   if (start.disabled) return;
-  const url = new URL(location.href);
-  let seeds;
-  try {
-    seeds = courseSeeds(url.searchParams);
-  } catch (error) {
-    element("status").textContent = String(
-      error instanceof Error ? error.message : error,
-    );
-    return;
-  }
-  const link = /** @type {HTMLAnchorElement} */ (element("course-link"));
-  link.href = courseLink(url, seeds);
-  link.textContent =
-    "Avaa sama rata · Kartta " + seeds.mapSeed + " · Rata " + seeds.courseSeed;
   start.disabled = true;
-  element("status").textContent = "Luodaan maastoa…";
+  const status = element("status");
+  status.textContent = course ? "Avataan rataa…" : "Luodaan maastoa…";
+  const link = /** @type {HTMLAnchorElement} */ (element("course-link"));
+  const info = element("attempt-info");
+  link.hidden = !!course;
+  link.removeAttribute("href");
+  link.textContent = "";
+  info.hidden = !course;
+  info.textContent = "";
+  /** @type {import("./ui/Courses.js").Attempt | undefined} */
+  let attempt;
+  const retire = () => closeAttempt(false);
+  /** @param {boolean} finished @param {import("./orienteering/Race.js").Race} [race] @param {number[][]} [rocks] */
+  function closeAttempt(finished, race, rocks) {
+    window.removeEventListener("pagehide", retire);
+    if (!attempt) return;
+    const current = attempt;
+    attempt = undefined;
+    const label =
+      current.name + " · " + (current.mode === "competition" ? "Kilpailu" : "Harjoitus");
+    info.textContent = label;
+    void endAttempt(current, finished, race, rocks).catch(() => {
+      if (info.textContent === label)
+        info.textContent = label + " · Lopetuksen vahvistus epäonnistui.";
+    });
+  }
   try {
+    const url = new URL(location.href);
+    const practice = course ? null : courseSeeds(url.searchParams);
     // Request during the click, before the dynamic import consumes user activation.
     if (document.fullscreenEnabled && !document.fullscreenElement) {
       await document.documentElement.requestFullscreen().catch(() => {});
     }
     const { default: Game } = await import("./Game.js");
+    if (course) {
+      attempt = await beginAttempt(course);
+      window.addEventListener("pagehide", retire);
+    } else if (practice) {
+      link.href = courseLink(url, practice);
+      link.textContent =
+        "Avaa sama rata · Kartta " + practice.mapSeed + " · Rata " + practice.courseSeed;
+    }
+    const seeds = attempt ?? practice;
+    if (!seeds) throw new Error("Missing seeds");
     canvas.hidden = false;
     const app = new Game(seeds);
     const resizeGame = () => app.engine.resize();
@@ -72,7 +100,7 @@ start.addEventListener("click", async () => {
       window.addEventListener("resize", redraw);
       redraw();
       start.focus();
-    });
+    }, closeAttempt);
     if (import.meta.env.DEV && import.meta.env.MODE === "smoke")
       Object.assign(window, { __impivaara: app });
     window.removeEventListener("resize", redraw);
@@ -80,12 +108,15 @@ start.addEventListener("click", async () => {
     canvas.focus();
     window.addEventListener("resize", resizeGame);
   } catch (error) {
+    closeAttempt(false);
     await exitGameFullscreen();
     canvas.hidden = true;
     start.disabled = false;
-    element("status").textContent =
-      "Peli ei käynnistynyt. Tarkista WebGL-tuki ja yritä uudelleen.";
+    status.textContent =
+      error instanceof CourseError || error instanceof RangeError
+        ? error.message
+        : "Peli ei käynnistynyt. Tarkista WebGL-tuki ja yritä uudelleen.";
     console.error(error);
   }
-});
+}
 redraw();

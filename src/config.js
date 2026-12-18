@@ -1,6 +1,12 @@
 export const config = {
   terrain: { size: 1024, waterLevel: 0, minLandHeight: 5 },
-  forest: { pines: 1600, spruces: 2000, rocks: 150, pebbles: 120 },
+  forest: {
+    minTreeHeightAboveWater: 1,
+    pines: 1600,
+    spruces: 2000,
+    rocks: 150,
+    pebbles: 120,
+  },
   rocks: {
     largeFraction: 0.2,
     pebbleMin: 0.3,
@@ -10,7 +16,7 @@ export const config = {
     largeScale: 1.8,
   },
   player: { speed: 0.15, eyeHeight: 1.6, swimEyeRatio: 0.3, swimSpeedRatio: 0.1 },
-  headLight: { angle: Math.PI / 3, range: 80, intensity: 0.8 },
+  headLight: { angle: Math.PI / 3, range: 80, intensity: 1.2 },
   game: {
     countdownSeconds: 5,
     goSeconds: 1,

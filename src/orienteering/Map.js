@@ -13,12 +13,14 @@ export default class Map {
    * @param {import("./Course.js").default} course
    */
   constructor(scene, terrain, course) {
+    /** @type {number[][]} */
+    this.rockMarkers = [];
     const reso = config.map.resolution;
     const texture = new DynamicTexture("paperiTexture", reso, scene);
     this.paperTexture = texture;
     const ctx = texture.getContext();
     const paperMaterial = new StandardMaterial("paperiPinta", scene);
-    this.waterLevel = config.terrain.waterLevel;
+
     this.translate = new Vector3(0, 0, config.map.restingDistance);
     this.paperSize = config.map.paperSize;
     paperMaterial.bumpTexture = new Texture("10922-normal.jpg", scene);
@@ -33,7 +35,7 @@ export default class Map {
     mapMesh.position.y = 100.0;
     mapMesh.material = paperMaterial;
 
-    this.draw(ctx, reso, terrain, course);
+    Map.draw(ctx, reso, terrain, course);
     this.mesh = mapMesh;
     this.marker = config.map.showPlayer ? this.createMarker(scene) : null;
   }
@@ -41,25 +43,30 @@ export default class Map {
   /** Finish the paper texture once the actual rock locations are known.
    * @param {{mesh:import("@babylonjs/core").InstancedMesh}[]} rocks */
   drawRocks(rocks) {
-    const ctx = this.paperTexture.getContext();
-    const scale = config.map.resolution / config.terrain.size;
+    this.rockMarkers = rocks
+      .filter(({ mesh }) => mesh.scaling.x > config.rocks.pebbleMax)
+      .map(({ mesh }) => [
+        mesh.position.x,
+        mesh.position.z,
+        Number(mesh.scaling.x >= config.rocks.largeScale),
+      ]);
+    Map.drawMarkers(
+      this.paperTexture.getContext(),
+      config.map.resolution,
+      this.rockMarkers,
+    );
+    this.paperTexture.update();
+  }
+  /** @param {import("@babylonjs/core").ICanvasRenderingContext | CanvasRenderingContext2D} ctx @param {number} size @param {number[][]} markers */
+  static drawMarkers(ctx, size, markers) {
+    const scale = size / config.terrain.size;
     ctx.fillStyle = "#101416";
-    for (const { mesh } of rocks) {
-      if (mesh.scaling.x <= config.rocks.pebbleMax) continue;
-      const { x, z } = mesh.position;
+    for (const [x, z, big] of markers) {
       const { small, large } = config.map.rockRadius;
-      const radius = mesh.scaling.x >= config.rocks.largeScale ? large : small;
       ctx.beginPath();
-      ctx.arc(
-        x * scale,
-        config.map.resolution - z * scale,
-        radius * scale,
-        0,
-        Math.PI * 2,
-      );
+      ctx.arc(x * scale, size - z * scale, (big ? large : small) * scale, 0, Math.PI * 2);
       ctx.fill();
     }
-    this.paperTexture.update();
   }
   /** @param {import("@babylonjs/core").Scene} scene */
   createMarker(scene) {
@@ -94,12 +101,12 @@ export default class Map {
   }
 
   /**
-   * @param {import("@babylonjs/core").ICanvasRenderingContext} ctx
+   * @param {import("@babylonjs/core").ICanvasRenderingContext | CanvasRenderingContext2D} ctx
    * @param {number} reso
    * @param {import("../terrain/Terrain.js").default} terrain
    * @param {import("./Course.js").default} course
    */
-  draw(ctx, reso, terrain, course) {
+  static draw(ctx, reso, terrain, course) {
     const multi = reso / config.terrain.size;
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, reso, reso);
@@ -115,7 +122,7 @@ export default class Map {
     }
 
     const hm = terrain.hm;
-    const water = this.waterLevel;
+    const water = config.terrain.waterLevel;
     const paths = hm.getPaths();
 
     // Pirretään käppyrät
@@ -232,7 +239,7 @@ export default class Map {
         );
         ctx.stroke();
 
-        ctx.fillText(`${i}`, multi * x + 200, reso - multi * z);
+        ctx.fillText(`${i}`, multi * (x + 50), reso - multi * z);
       }
     }
 

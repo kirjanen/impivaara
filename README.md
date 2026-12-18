@@ -60,7 +60,48 @@ set `VITE_API_ENABLED=true` when building. Run the server with
 Migration 002 adds users and sessions. Usernames are case-insensitive,
 3-24 letters, numbers, underscores or hyphens. Use passwords of 15-128
 characters. No email address or password recovery is configured.
-The game does not yet save results or routes to player accounts.
+
+## Competition courses
+
+Use `npm run dev` and sign in. KISAT opens the daily schedule. HARJOITUS
+starts free practice. The server creates missing dates on GET `/api/v1/daily`
+using Europe/Helsinki dates. Yesterday and the three days before it, plus
+today, are open. The preceding date and tomorrow are shown as disabled.
+Each account gets a single start per daily event, even after retirement.
+Results must arrive before the five-day window closes at Helsinki midnight.
+GET `/api/v1/achievements` returns the signed-in player and all award winners.
+First finish earns a star immediately. The first standings or achievements
+request after closing finalizes medals and stars once, including tied winners.
+Shortest distance uses recorded metres. Ascent sums positive changes in terrain
+height along the stored track, clamped to water level and rounded to 0.1 m.
+
+The trophy opens GET `/api/v1/courses/{id}/results`. Logged-in players
+can view finished competitors' tracks via GET `/api/v1/attempts/{id}/route`
+even before starting. This reveals the course. Daily finishes submit game time
+in milliseconds, distance in metres, sampled x/z points and rock markers.
+The server checks the track against the ordered flags, but relies on the
+game for timing. Equal displayed times share a rank.
+
+The separate manual courses remain available via the API only.
+Manage them locally from the root of the repository.
+
+- `npm run courses -- list`
+- `npm run courses -- add "Evening race"` generates fresh seeds.
+- `npm run courses -- add "Ridge" 12345 67890` supplies map and course seeds.
+- `npm run courses -- archive 3` hides a course without deleting attempts.
+- `npm run courses -- restore 3` makes it available again.
+
+Authenticated GET `/api/v1/courses` returns the player's first attempt status
+without seeds. POST `/api/v1/courses/{id}/start` with
+`{"mode":"competition","generatorVersion":1}` reserves the only ranked
+attempt before returning seeds. A second competitive start returns 409.
+After the first start, use mode `practice` for retries. Closing the page,
+disconnecting or retiring does not restore eligibility. Abandoned starts can
+remain marked started if the server never receives a retirement request.
+POST `/api/v1/attempts/{id}/retire` or `/finish` with an empty JSON object
+records the terminal state only for manual courses. Use the same headers as for login.
+Server timestamps track the attempt lifecycle, including loading and countdown.
+They are not official race times. Split times are still local.
 
 ## Repeatable practice courses
 
@@ -68,7 +109,7 @@ Starting from the normal menu generates a new pair of seeds on each start.
 The results dialog (including retirement) has a link to the same course.
 Copy the link to share it with another player on the same deployment.
 For example, open <http://localhost:5173/?mapSeed=12345&courseSeed=67890&generatorVersion=1>
-and press ALOITA. A localhost link works only on machines running the game locally.
+and press HARJOITUS. A localhost link works only on machines running the game locally.
 
 The seed fields are strings of 1-20 digits. Leading zeros matter. An omitted seed
 is randomized. Keep the map seed and change the course seed for different controls

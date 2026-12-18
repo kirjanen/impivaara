@@ -50,6 +50,8 @@ export function setupAccount() {
   /** @param {string|null} user */
   function showUser(user) {
     signedIn = user !== null;
+    document.getElementById("achievements")?.toggleAttribute("disabled", !signedIn);
+    document.getElementById("courses")?.toggleAttribute("disabled", !signedIn);
     name.textContent = user ?? "";
     name.title = user ?? "";
     action.textContent = user ? "KIRJAUDU ULOS" : "KIRJAUDU";

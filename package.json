@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "private": true,
+  "type": "module",
   "workspaces": [
     "server"
   ],
@@ -11,6 +12,7 @@
     "dev:web": "vite",
     "server": "npm start --workspace impivaara-server",
     "test:server": "npm test --workspace impivaara-server",
+    "courses": "node server/src/manage.js",
     "db:migrate": "npm run migrate --workspace impivaara-server",
     "start": "vite --open",
     "build": "vite build",
