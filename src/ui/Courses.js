@@ -38,7 +38,10 @@ export function beginAttempt(course) {
 /** @param {Attempt} attempt @param {boolean} finished
  * @param {import("../orienteering/Race.js").Race} [race] @param {number[][]} [rocks] */
 export function endAttempt(attempt, finished, race, rocks) {
-  if (!finished || !race) return api("attempts/" + attempt.attemptId + "/retire", {});
+  const splits =
+    race?.splits.map(({ elapsed, distance }) => ({ elapsed, distance })) ?? [];
+  if (!finished || !race)
+    return api("attempts/" + attempt.attemptId + "/retire", { splits });
   const route = [];
   let last;
   for (const p of race.route) {
@@ -55,6 +58,7 @@ export function endAttempt(attempt, finished, race, rocks) {
     last = p;
   }
   return api("attempts/" + attempt.attemptId + "/finish", {
+    splits,
     elapsed: Math.floor(race.elapsed),
     distance: race.splits.reduce((sum, s) => sum + s.distance, 0),
     route,
@@ -102,6 +106,10 @@ async function viewRoute(id, title) {
 
 /** @param {CourseEntry} course */
 async function standings(course) {
+  const compare = /** @type {HTMLButtonElement} */ (
+    document.getElementById("compare-legs")
+  );
+  compare.disabled = true;
   const board = dialog("standings");
   const status = board.getElementsByTagName("p")[0];
   const body = board.getElementsByTagName("tbody")[0];
@@ -112,8 +120,10 @@ async function standings(course) {
   const requestId = String(course.id);
   board.dataset.course = requestId;
   try {
-    const { results } = await api("courses/" + course.id + "/results");
+    const { results, splits } = await api("courses/" + course.id + "/results");
     if (board.dataset.course !== requestId) return;
+    compare.disabled = false;
+    compare.onclick = () => showLegs(course.name, splits ?? [], Array.isArray(splits));
     status.textContent = results.length ? "" : "Ei vielä tuloksia.";
     for (const result of results) {
       const row = body.insertRow();
@@ -270,10 +280,57 @@ async function showAwards() {
           mine.append(item);
         }
       }
-      for (const value of [p.username, ...counts]) row.insertCell().textContent = value;
+      for (const value of [p.username, ...counts, p.starts])
+        row.insertCell().textContent = value;
     }
     status.textContent = "";
   } catch {
     status.textContent = "Saavutuksia ei saatu palvelimelta.";
   }
+}
+
+/** @param {string} name
+ * @param {boolean} supported
+ * @param {{leg:number,finish:number,username:string,status:string,legRank:number,overallRank:number,legTime:number,elapsed:number,distance:number}[]} splits */
+function showLegs(name, splits, supported) {
+  const board = dialog("legs");
+  board.querySelector("h2")?.replaceChildren("Rastivälit · " + name);
+  const body = board.getElementsByTagName("tbody")[0];
+  body.replaceChildren();
+  const empty = !splits.length;
+  board
+    .querySelector("#leg-status")
+    ?.replaceChildren(
+      !supported
+        ? "Palvelin ei tue vielä rastiväliaikoja. Käynnistä päivitetty palvelin uudelleen."
+        : empty
+          ? "Tähän kisaan ei ole tallennettu rastiväliaikoja."
+          : "",
+    );
+  for (const item of board.querySelectorAll(".course-note,.standing-scroll"))
+    item.toggleAttribute("hidden", empty);
+  let previous = 0;
+  for (const s of splits) {
+    if (previous !== s.leg) {
+      const heading = document.createElement("th");
+      heading.colSpan = 6;
+      heading.textContent =
+        (s.leg === 1 ? "K" : s.leg - 1) + "–" + (s.finish ? "M" : s.leg);
+      body.insertRow().append(heading);
+      previous = s.leg;
+    }
+    const row = body.insertRow();
+    if (s.legRank === 1) row.className = "fastest";
+    for (const value of [
+      s.legRank + ".",
+      s.username + (s.status === "retired" ? " (kesk.)" : ""),
+      formatTime(s.legTime),
+      Math.round(s.distance) + " m",
+      formatTime(s.elapsed),
+      s.overallRank + ".",
+    ])
+      row.insertCell().textContent = value;
+  }
+  board.showModal();
+  board.querySelector(".standing-scroll")?.scrollTo(0, 0);
 }

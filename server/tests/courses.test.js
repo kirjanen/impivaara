@@ -135,7 +135,23 @@ test("Daily starts respect the window, results and ties are ranked by game time"
     for (let i = 1; i <= n; i++)
       route.push([x + ((p.x - x) * i) / n, z + ((p.z - z) * i) / n]);
   }
-  const result = { route, distance, rocks: [], elapsed: 1500000 };
+  const splits = course.flags
+    .slice(1)
+    .map((p, i) => ({ elapsed: 300000 * (i + 1), distance: distance / 5 }));
+  const result = { route, distance, rocks: [], elapsed: 1500000, splits };
+  assert.equal(
+    (await call(user, path, { ...result, splits: splits.slice(1) })).statusCode,
+    400,
+  );
+  assert.equal(
+    (
+      await call(user, path, {
+        ...result,
+        splits: splits.map((s) => ({ ...s, distance: 1 })),
+      })
+    ).statusCode,
+    400,
+  );
   assert.equal((await call(user, path, result)).statusCode, 200);
   await call(user, path, { ...result, elapsed: 1 });
   for (const username of ["Faster", "Equal"]) {
@@ -146,6 +162,7 @@ test("Daily starts respect the window, results and ties are ranked by game time"
         await call(runner, "attempts/" + other.attemptId + "/finish", {
           ...result,
           elapsed: 1200000,
+          splits: splits.map((s) => ({ ...s, elapsed: s.elapsed * 0.8 })),
         })
       ).statusCode,
       200,
@@ -155,7 +172,19 @@ test("Daily starts respect the window, results and ties are ranked by game time"
   app.db
     .prepare("UPDATE results SET ascent=NULL,pioneer=0 WHERE attempt_id=?")
     .run(attempt.attemptId);
-  const rows = (await call(user, "courses/" + id + "/results")).json().results;
+  const { results: rows, splits: legs } = (
+    await call(user, "courses/" + id + "/results")
+  ).json();
+  assert.equal(legs.length, 15);
+  assert.deepEqual(
+    legs.filter((s) => s.leg === 2).map((s) => [s.legRank, s.legTime, s.overallRank]),
+    [
+      [1, 240000, 1],
+      [1, 240000, 1],
+      [3, 300000, 3],
+    ],
+  );
+  assert.equal(legs.at(-1).finish, 1);
   assert.ok(Number.isFinite(rows[2].ascent));
   assert.equal(rows[2].ascent, rows[0].ascent);
   assert.deepEqual(
@@ -187,7 +216,18 @@ test("Daily starts respect the window, results and ties are ranked by game time"
   );
   assert.equal((await call("", "courses/" + id + "/results")).statusCode, 401);
   const retired = (await start(list[1].id)).json();
-  await call(user, "attempts/" + retired.attemptId + "/retire", {});
+  await call(user, "attempts/" + retired.attemptId + "/retire", {
+    splits: splits.slice(0, 2),
+  });
+  const partial = (await call(user, "courses/" + list[1].id + "/results")).json().splits;
+  assert.deepEqual(
+    partial.map((s) => [s.leg, s.status]),
+    [
+      [1, "retired"],
+      [2, "retired"],
+    ],
+  );
+  assert.equal((await totals()).players.find((p) => p.id === final.playerId).starts, 2);
   assert.equal((await start(list[1].id)).statusCode, 409);
   assert.deepEqual(
     (await call(user, "courses/" + list[1].id + "/results")).json().results,

@@ -1,3 +1,4 @@
+import { branchUV } from "./Bark.js";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 
@@ -24,17 +25,18 @@ export function createPine(scene, material) {
     [4.8, 0.16, 0.06, 0.111, 0.055, 0.025],
     [10.6, 0.052, -0.07, 0.143, 0.074, 0.036],
   ]) {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i <= 8; i++) {
       const a = (i * circle) / 8;
-      const shade = 0.85 + 0.15 * Math.sin(i * 4);
+      const shade = 0.85 + 0.15 * Math.sin((i % 8) * 4);
       positions.push(bend + radius * Math.cos(a), height, radius * Math.sin(a));
       colors.push(red * shade, green * shade, blue * shade, 1);
-      uvs.push(0.02, 0.02);
+      uvs.push((272 + i * 28) / 512, (16 + (992 * (height + 0.75)) / 11.35) / 1024);
     }
   }
-  for (let i = 0; i < 16; i++) {
-    const j = i % 8 === 7 ? i - 7 : i + 1;
-    indices.push(i, j, i + 8, i + 8, j, j + 8);
+  for (let ring = 0; ring < 2; ring++) {
+    for (let i = ring * 9; i < ring * 9 + 8; i++) {
+      indices.push(i, i + 1, i + 9, i + 9, i + 1, i + 10);
+    }
   }
 
   // Spiral branches turn up towards the tips. The top tier closes the crown.
@@ -64,7 +66,7 @@ export function createPine(scene, material) {
       const value = shade * light;
       colors.push(0.052 * value, 0.124 * value, 0.062 * value, 1);
     }
-    uvs.push(0.5, 0, 0, 0.68, 1, 0.68, 0.5, 0.5, 0.5, 1, 0.14, 1, 0.86, 1);
+    uvs.push(...branchUV);
     for (const index of [0, 1, 3, 0, 3, 2, 1, 5, 3, 3, 5, 4, 3, 4, 6, 3, 6, 2])
       indices.push(base + index);
   }

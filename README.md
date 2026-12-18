@@ -82,6 +82,12 @@ in milliseconds, distance in metres, sampled x/z points and rock markers.
 The server checks the track against the ordered flags, but relies on the
 game for timing. Equal displayed times share a rank.
 
+Daily finishes and retirements store completed legs with cumulative times in
+milliseconds and individual leg distances in metres. The results endpoint
+returns these as `splits`, ranked per leg and cumulatively at each control.
+Older runs without timestamps are omitted from split comparisons. Starts
+include unfinished competitions and exclude practice.
+
 The separate manual courses remain available via the API only.
 Manage them locally from the root of the repository.
 

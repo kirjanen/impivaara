@@ -1,10 +1,22 @@
+import { branchUV, drawBark } from "./Bark.js";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Material } from "@babylonjs/core/Materials/material";
 /** A single mipmapped branch mask, generated once and shared by every tree.
  * @param {import("@babylonjs/core").Scene} scene */
 function branchTexture(scene) {
-  const texture = new DynamicTexture("spruceBranch", 256, scene, true);
+  const texture = new DynamicTexture(
+    "spruceBranch",
+    { width: 512, height: 1024 },
+    scene,
+    true,
+  );
   const ctx = /** @type {CanvasRenderingContext2D} */ (texture.getContext());
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, 256, 256);
+  ctx.clip();
+  ctx.translate(8, 8);
+  ctx.scale(240 / 256, 240 / 256);
   let seed = 97;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   ctx.fillStyle = "#999";
@@ -39,6 +51,9 @@ function branchTexture(scene) {
       }
     }
   }
+  ctx.restore();
+  drawBark(ctx, false);
+  drawBark(ctx, true);
   texture.hasAlpha = true;
   texture.update(false);
   return texture;
@@ -65,19 +80,23 @@ export function createSpruce(scene, material) {
   /** @param {number} angle @param {number} radius @param {number} height @param {number} light @param {boolean} wood */
   function vertex(angle, radius, height, light, wood = false) {
     positions.push(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
-    if (wood) uvs.push(0.02, 0.02);
+    if (wood)
+      uvs.push(
+        (16 + (224 * angle) / circle) / 512,
+        height < 0 ? 304 / 1024 : 1008 / 1024,
+      );
     if (wood) colors.push(0.081 * light, 0.048 * light, 0.027 * light, 1);
     else colors.push(0.038 * light, 0.137 * light, 0.067 * light, 1);
     return positions.length / 3 - 1;
   }
   const circle = Math.PI * 2;
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i <= 8; i++) {
     const a = (i * circle) / 8;
-    vertex(a, 0.19, -0.6, 0.7 + 0.3 * Math.sin(i * 4), true);
+    vertex(a, 0.19, -0.6, 0.7 + 0.3 * Math.sin((i % 8) * 4), true);
     vertex(a, 0.045, 6.8, 0.38, true);
   }
   for (let i = 0; i < 16; i += 2) {
-    const j = (i + 2) % 16;
+    const j = i + 2;
     indices.push(i, j, i + 1, i + 1, j, j + 1);
   }
   // Each whorl has a shaded core, raised ridges and uneven hanging tips.
@@ -99,7 +118,7 @@ export function createSpruce(scene, material) {
       const tip = vertex(a, r, y - drop * 0.86, 1.2 * tone);
       const l = vertex(a - step * 0.32, r * 0.88, y - drop * 1.1, 0.84 * tone);
       const h = vertex(a + step * 0.34, r * 0.91, y - drop * 1.04, 0.9 * tone);
-      uvs.push(0.5, 0, 0, 0.68, 1, 0.68, 0.5, 0.5, 0.5, 1, 0.14, 1, 0.86, 1);
+      uvs.push(...branchUV);
       indices.push(
         root,
         left,

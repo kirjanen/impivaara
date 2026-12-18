@@ -1,3 +1,4 @@
+import { validSplits } from "./splits.js";
 import { dailyCourses, raceDays } from "./calendar.js";
 import { resultRoutes, validateResult } from "./results.js";
 export async function courses(app, { getUser }) {
@@ -73,6 +74,9 @@ export async function courses(app, { getUser }) {
   const state =
     db.prepare(`SELECT a.course_id,a.status,a.mode,c.race_date,m.seed AS mapSeed,c.course_seed AS courseSeed
     FROM attempts a JOIN courses c ON c.id=a.course_id JOIN maps m ON m.id=c.map_id WHERE a.id=? AND a.user_id=?`);
+  const saveSplit = db.prepare(
+    "INSERT INTO splits(attempt_id,leg,elapsed_ms,distance) VALUES(?,?,?,?)",
+  );
   const save = db.prepare(
     `INSERT INTO results(attempt_id,elapsed_ms,distance,route,ascent,pioneer) VALUES(?,?,?,?,?,NOT EXISTS(SELECT 1 FROM results r JOIN attempts a ON a.id=r.attempt_id WHERE a.course_id=? AND r.pioneer=1))`,
   );
@@ -97,6 +101,9 @@ export async function courses(app, { getUser }) {
           result = validateResult(request.body, attempt);
           if (!result) return reply.code(400).send({ error: "invalid_result" });
         }
+        const splits = attempt.race_date ? (request.body?.splits ?? []) : [];
+        if (!validSplits(splits, result))
+          return reply.code(400).send({ error: "invalid_splits" });
         db.exec("BEGIN IMMEDIATE");
         try {
           const now = Date.now();
@@ -117,6 +124,9 @@ export async function courses(app, { getUser }) {
               result.ascent,
               attempt.course_id,
             );
+          splits.forEach(({ elapsed, distance }, i) =>
+            saveSplit.run(keys[0], i + 1, elapsed, distance),
+          );
           db.exec("COMMIT");
           return { status };
         } catch (error) {

@@ -1,3 +1,4 @@
+import { splitQuery } from "./splits.js";
 import { ascent, settle, achievements } from "./awards.js";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { elevation } from "../../src/terrain/Elevation.js";
@@ -59,6 +60,7 @@ export function validateResult(body, attempt) {
 
 export async function resultRoutes(app) {
   const db = app.db;
+  const splits = splitQuery(db);
   const ranked =
     db.prepare(`SELECT a.id AS attemptId,u.username,r.elapsed_ms AS elapsed,r.distance,r.ascent,r.medal,r.pioneer,r.lowest,r.shortest,
  RANK() OVER(ORDER BY r.elapsed_ms/10) AS rank
@@ -67,7 +69,10 @@ export async function resultRoutes(app) {
  ORDER BY r.elapsed_ms,a.id`);
   app.get("/courses/:id/results", async (request) => {
     settle(db);
-    return { results: ranked.all(request.params.id) };
+    return {
+      results: ranked.all(request.params.id),
+      splits: splits.all(request.params.id),
+    };
   });
   app.get("/achievements", async (request) => achievements(db, request.player.id));
   const getRoute =

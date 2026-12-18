@@ -305,7 +305,7 @@ form button {
   color: #ff995d;
 }
 #course-picker,
-:is(#standings, #awards),
+:is(#standings, #awards, #legs),
 #saved-route {
   padding: clamp(14px, 3vw, 26px);
   max-height: 94dvh;
@@ -351,12 +351,12 @@ form button {
   border-color: #ff995d;
 }
 #course-info:empty,
-:is(#standings, #awards) p:empty {
+:is(#standings, #awards, #legs) p:empty {
   display: none;
 }
 .course-note,
 #course-info,
-:is(#standings, #awards) p {
+:is(#standings, #awards, #legs) p {
   font-size: 14px;
   color: #c3d6df;
 }
@@ -367,40 +367,40 @@ form button {
 }
 #course-picker form button,
 #confirm-course form button,
-:is(#standings, #awards) form button,
+:is(#standings, #awards, #legs) form button,
 #saved-route form button {
   background: transparent;
   color: #ffb481;
   margin-top: 6px;
   height: 38px;
 }
-:is(#standings, #awards) {
+:is(#standings, #awards, #legs) {
   width: min(96vw, 780px);
 }
 .standing-scroll {
   overflow: auto;
   max-height: 60dvh;
 }
-:is(#standings, #awards) table {
+:is(#standings, #awards, #legs) table {
   width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
   font-size: clamp(12px, 2.4vw, 15px);
 }
-:is(#standings, #awards) th,
-:is(#standings, #awards) td {
+:is(#standings, #awards, #legs) th,
+:is(#standings, #awards, #legs) td {
   text-align: right;
   padding: 8px 5px;
   border-bottom: 1px solid #ffffff26;
   white-space: nowrap;
 }
-:is(#standings, #awards) :is(td, th):nth-child(2) {
+:is(#standings, #awards, #legs) :is(td, th):nth-child(2) {
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
   min-width: 55px;
 }
-:is(#standings, #awards) td button {
+:is(#standings, #awards, #legs) td button {
   font-size: inherit;
   color: #ffb481;
   letter-spacing: 0;
@@ -436,11 +436,11 @@ form button {
   .day-row small {
     font-size: 11px;
   }
-  :is(#standings, #awards) {
+  :is(#standings, #awards, #legs) {
     padding: 10px;
   }
-  :is(#standings, #awards) td,
-  :is(#standings, #awards) th {
+  :is(#standings, #awards, #legs) td,
+  :is(#standings, #awards, #legs) th {
     padding: 7px 3px;
   }
 }
@@ -482,4 +482,33 @@ form button {
 }
 #standings td span {
   margin-left: 4px;
+}
+
+#compare-legs {
+  justify-content: center;
+  height: 42px;
+  margin-top: 12px;
+  border-radius: 6px;
+  background: #193a49;
+  color: #ffb481;
+}
+#compare-legs:disabled {
+  opacity: 0.6;
+}
+#compare-legs:hover {
+  background: #254f60;
+}
+#legs thead th {
+  position: sticky;
+  top: 0;
+  background: #102e40;
+}
+#legs tbody th {
+  text-align: left;
+  color: #ffb481;
+  background: #193a49;
+}
+#legs .fastest td:nth-child(3) {
+  color: #8edfc3;
+  font-weight: bold;
 }

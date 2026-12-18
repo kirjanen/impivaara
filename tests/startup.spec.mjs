@@ -504,6 +504,42 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       });
     }
 
+    await test.step("Hold to run and drag to turn on a touchscreen", async () => {
+      const session = await page.context().newCDPSession(page);
+      const origin = await page.evaluate(() => {
+        const { position, rotation } = window.__impivaara.player.camera;
+        return { x: position.x, z: position.z, yaw: rotation.y };
+      });
+      try {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: 400, y: 260 }],
+        });
+        await page.waitForFunction(() => window.__impivaara.player.input.effort > 0);
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: 510, y: 260 }],
+        });
+        await page.waitForFunction(
+          (p) => {
+            const { position, rotation } = window.__impivaara.player.camera;
+            return (
+              Math.abs(rotation.y - p.yaw) > 0.01 &&
+              Math.hypot(position.x - p.x, position.z - p.z) > 0.4
+            );
+          },
+          origin,
+          { timeout: 5000 },
+        );
+      } finally {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+        await session.detach();
+      }
+      await page.waitForFunction(() => window.__impivaara.player.input.effort === 0);
+    });
     const punch = page.locator("#race-times output");
     await expect(page.locator("#race-times")).toContainText("K–1");
     await expect(punch).toBeHidden();

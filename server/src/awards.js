@@ -68,13 +68,13 @@ export function achievements(db, playerId) {
   const players = db
     .prepare(
       `WITH totals AS (
- SELECT u.id,u.username,count(CASE WHEN medal=1 THEN 1 END) gold,
+ SELECT u.id,u.username,count(a.id) starts,count(CASE WHEN medal=1 THEN 1 END) gold,
  count(CASE WHEN medal=2 THEN 1 END) silver,count(CASE WHEN medal=3 THEN 1 END) bronze,
  coalesce(sum(pioneer+lowest+shortest),0) stars
  FROM users u LEFT JOIN attempts a ON a.user_id=u.id AND a.mode='competition'
  LEFT JOIN results r ON r.attempt_id=a.id GROUP BY u.id)
  SELECT * FROM totals
- WHERE id=? OR gold+silver+bronze+stars>0
+ WHERE id=? OR starts>0
  ORDER BY gold DESC,silver DESC,bronze DESC,stars DESC,username`,
     )
     .all(playerId);

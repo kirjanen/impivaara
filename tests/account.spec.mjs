@@ -61,6 +61,9 @@ test("Player can register, reload, sign out and log in from the menu", async ({
     await expect(rows.last().locator("button")).toHaveCount(1);
     await rows.first().locator("button").last().click();
     await expect(page.locator("#standings")).toContainText("Ei vielä tuloksia");
+    await page.locator("#compare-legs").click();
+    await expect(page.locator("#leg-status")).toContainText("ei ole tallennettu");
+    await page.locator("#legs form button").click();
     await page.locator("#standings form button").click();
     const today = rows.nth(5);
     await today.locator("button").first().click();
@@ -108,13 +111,24 @@ test("Player can register, reload, sign out and log in from the menu", async ({
       }),
     ).toBe(true);
     await page.locator("#saved-route button").click();
+    await page.locator("#compare-legs").click();
+    await expect(page.locator("#legs tbody th")).toHaveText([
+      "K–1",
+      "1–2",
+      "2–3",
+      "3–4",
+      "4–M",
+    ]);
+    await expect(page.locator("#legs .fastest")).toHaveCount(5);
+    await page.locator("#legs form button").click();
     const star = page.locator("#standings tbody span");
     await expect(star).toHaveText("⭐");
     await expect(star).toHaveAttribute("title", "Ensimmäisenä maaliin");
     await page.locator("#standings form button").click();
     await page.locator("#course-picker form button").click();
     await page.locator("#achievements").click();
-    await expect(page.locator("#awards .me td")).toHaveCount(5);
+    await expect(page.locator("#awards .me td")).toHaveCount(6);
+    await expect(page.locator("#awards .me td").last()).toHaveText("1");
     await expect(page.locator("#awards .me td").nth(4)).toHaveText("1");
   } finally {
     await web?.close();

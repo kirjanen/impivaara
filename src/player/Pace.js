@@ -2,9 +2,9 @@
  * @param {number} degrees
  */
 export function speedFactor(degrees) {
-  if (degrees < 20) return 0.5 + (0.5 * Math.max(0, degrees + 90)) / 110;
-  if (degrees <= 50) return 1;
-  return Math.max(0.5, 1 - (degrees - 50) / 40);
+  const tilt = Math.abs(degrees);
+  // Babylon clamps pitch just short of pi/2.
+  return tilt >= 89.9999 ? 0 : Math.min(1, (90 - tilt) / 70);
 }
 
 /** Ignore tiny components left by the camera rotation and its inverse.

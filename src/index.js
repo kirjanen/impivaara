@@ -52,7 +52,9 @@ async function launch(course) {
   info.textContent = "";
   /** @type {import("./ui/Courses.js").Attempt | undefined} */
   let attempt;
-  const retire = () => closeAttempt(false);
+  /** @type {import("./orienteering/Race.js").Race | undefined} */
+  let activeRace;
+  const retire = () => closeAttempt(false, activeRace);
   /** @param {boolean} finished @param {import("./orienteering/Race.js").Race} [race] @param {number[][]} [rocks] */
   function closeAttempt(finished, race, rocks) {
     window.removeEventListener("pagehide", retire);
@@ -87,6 +89,7 @@ async function launch(course) {
     if (!seeds) throw new Error("Missing seeds");
     canvas.hidden = false;
     const app = new Game(seeds);
+    activeRace = app.race;
     const resizeGame = () => app.engine.resize();
     app.start(async () => {
       window.removeEventListener("resize", resizeGame);

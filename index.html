@@ -57,6 +57,10 @@
         <p>
           Pidä hiiren painiketta pohjassa ja liikuta samalla hiirtä kääntääksesi katsetta.
         </p>
+        <p>
+          Kosketusnäytöllä juokset pitämällä sormea pelialueella. Ohjaa katsetta
+          liu’uttamalla sormea.
+        </p>
         <p>Katso alas nähdäksesi kartan.</p>
         <p>
           Leimaus tapahtuu automaattisesti, kun käyt riittävän lähellä seuraavaa
@@ -98,6 +102,7 @@
                 <th aria-label="Hopea">🥈</th>
                 <th aria-label="Pronssi">🥉</th>
                 <th aria-label="Tähdet">⭐</th>
+                <th>Startit</th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -108,6 +113,7 @@
       </dialog>
       <dialog id="standings" aria-labelledby="standings-title">
         <h2 id="standings-title"></h2>
+        <button id="compare-legs" disabled>RASTIVÄLIT</button>
         <p role="status"></p>
         <div class="standing-scroll">
           <table>
@@ -126,6 +132,29 @@
           </table>
         </div>
         <form method="dialog"><button>TAKAISIN</button></form>
+      </dialog>
+      <dialog id="legs" aria-labelledby="legs-title">
+        <h2 id="legs-title"></h2>
+        <p id="leg-status" role="status"></p>
+        <p class="course-note">
+          Sija määräytyy rastivälin ajan mukaan. Kokonaissija perustuu aikaan lähdöstä.
+        </p>
+        <div class="standing-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Sija</th>
+                <th>Nimi</th>
+                <th>Rastivälin aika</th>
+                <th>Matka</th>
+                <th>Väliaika</th>
+                <th>Kokonaissija</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <form method="dialog"><button>TAKAISIN TULOKSIIN</button></form>
       </dialog>
       <dialog id="saved-route" aria-labelledby="saved-title">
         <h2 id="saved-title"></h2>
