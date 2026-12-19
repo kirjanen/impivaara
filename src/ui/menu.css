@@ -18,7 +18,7 @@ textarea,
   user-select: text;
 }
 canvas,
-main {
+#menu {
   width: 100%;
   height: 100%;
   position: fixed;
@@ -28,7 +28,7 @@ main {
   touch-action: none;
   outline: none;
 }
-main {
+#menu {
   background: #102e40;
   isolation: isolate;
   overflow: auto;
@@ -40,7 +40,7 @@ main {
 #landscape {
   z-index: -2;
 }
-main:before {
+#menu:before {
   content: "";
   position: fixed;
   inset: 0;
@@ -52,7 +52,7 @@ main:before {
   );
   z-index: -1;
 }
-section {
+#main-menu {
   margin: auto 0 auto 9vw;
   padding: 32px 0;
 }
@@ -176,7 +176,7 @@ form button {
   font-size: 15px;
 }
 @media (max-width: 700px) {
-  section {
+  #main-menu {
     margin-left: 7vw;
     width: 86vw;
   }
@@ -186,12 +186,12 @@ form button {
   .actions {
     width: min(100%, 330px);
   }
-  main:before {
+  #menu:before {
     background: linear-gradient(90deg, #041521ed, #04152166);
   }
 }
 @media (max-height: 520px) {
-  section {
+  #main-menu {
     padding: 12px 0;
   }
   h1 {
@@ -203,7 +203,7 @@ form button {
   }
 }
 @media (orientation: portrait) {
-  section {
+  #main-menu {
     margin-top: 10vh;
   }
   button {
@@ -212,7 +212,7 @@ form button {
   h1 {
     margin-bottom: 4vh;
   }
-  main:before {
+  #menu:before {
     background: linear-gradient(
       180deg,
       #04152124,
@@ -298,14 +298,11 @@ form button {
   text-underline-offset: 3px;
 }
 
-:is(#courses, #achievements):enabled small {
-  display: none;
-}
 :is(#courses, #achievements):enabled:hover {
   color: #ff995d;
 }
 #course-picker,
-:is(#standings, #awards, #legs),
+:is(#standings, #awards),
 #saved-route {
   padding: clamp(14px, 3vw, 26px);
   max-height: 94dvh;
@@ -351,12 +348,12 @@ form button {
   border-color: #ff995d;
 }
 #course-info:empty,
-:is(#standings, #awards, #legs) p:empty {
+:is(#standings, #awards) p:empty {
   display: none;
 }
 .course-note,
 #course-info,
-:is(#standings, #awards, #legs) p {
+:is(#standings, #awards) p {
   font-size: 14px;
   color: #c3d6df;
 }
@@ -367,40 +364,40 @@ form button {
 }
 #course-picker form button,
 #confirm-course form button,
-:is(#standings, #awards, #legs) form button,
+:is(#standings, #awards) form button,
 #saved-route form button {
   background: transparent;
   color: #ffb481;
   margin-top: 6px;
   height: 38px;
 }
-:is(#standings, #awards, #legs) {
+:is(#standings, #awards) {
   width: min(96vw, 780px);
 }
 .standing-scroll {
   overflow: auto;
   max-height: 60dvh;
 }
-:is(#standings, #awards, #legs) table {
+:is(#standings, #awards) table {
   width: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
   font-size: clamp(12px, 2.4vw, 15px);
 }
-:is(#standings, #awards, #legs) th,
-:is(#standings, #awards, #legs) td {
+:is(#standings, #awards) th,
+:is(#standings, #awards) td {
   text-align: right;
   padding: 8px 5px;
   border-bottom: 1px solid #ffffff26;
   white-space: nowrap;
 }
-:is(#standings, #awards, #legs) :is(td, th):nth-child(2) {
+:is(#standings, #awards) :is(td, th):nth-child(2) {
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
   min-width: 55px;
 }
-:is(#standings, #awards, #legs) td button {
+:is(#standings, #awards) td button {
   font-size: inherit;
   color: #ffb481;
   letter-spacing: 0;
@@ -436,11 +433,11 @@ form button {
   .day-row small {
     font-size: 11px;
   }
-  :is(#standings, #awards, #legs) {
+  :is(#standings, #awards) {
     padding: 10px;
   }
-  :is(#standings, #awards, #legs) td,
-  :is(#standings, #awards, #legs) th {
+  :is(#standings, #awards) td,
+  :is(#standings, #awards) th {
     padding: 7px 3px;
   }
 }
@@ -484,19 +481,33 @@ form button {
   margin-left: 4px;
 }
 
-#compare-legs {
+#standings [role="tablist"] {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0;
+  border-bottom: 1px solid #7295a65c;
+}
+#standings [role="tab"] {
+  flex: 1;
   justify-content: center;
-  height: 42px;
-  margin-top: 12px;
-  border-radius: 6px;
+  height: 44px;
+  letter-spacing: 0.02em;
+  border-radius: 7px 7px 0 0;
+  background: #0d2835;
+  color: #bbced7;
+  border-bottom: 3px solid transparent;
+}
+#standings [role="tab"]:enabled:hover {
+  background: #254f60;
+}
+#standings [role="tab"][aria-selected="true"] {
   background: #193a49;
   color: #ffb481;
+  border-bottom-color: #ff914d;
 }
-#compare-legs:disabled {
-  opacity: 0.6;
-}
-#compare-legs:hover {
-  background: #254f60;
+#standings [role="tab"]:focus-visible {
+  outline: 2px solid #faf8eb;
+  outline-offset: -3px;
 }
 #legs thead th {
   position: sticky;
@@ -511,4 +522,31 @@ form button {
 #legs .fastest td:nth-child(3) {
   color: #8edfc3;
   font-weight: bold;
+}
+
+thead th button {
+  display: block;
+  padding: 4px 0;
+  height: auto;
+  border: 0;
+  font: inherit;
+  text-align: inherit;
+  letter-spacing: normal;
+}
+thead th button::after {
+  content: "↕";
+  margin-left: 0.25em;
+  color: #93acb7;
+  font-size: 0.86em;
+}
+thead th[aria-sort] button,
+thead th button:hover,
+thead th[aria-sort] button::after {
+  color: #ffb481;
+}
+thead th[aria-sort="ascending"] button::after {
+  content: "↑";
+}
+thead th[aria-sort="descending"] button::after {
+  content: "↓";
 }

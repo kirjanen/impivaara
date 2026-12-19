@@ -93,3 +93,31 @@ test("Registration rejects invalid input, cross-site requests and excessive atte
   assert.equal((await post("register")).statusCode, 429);
   assert.equal(app.db.prepare("SELECT count(*) n FROM users").get().n, 0);
 });
+
+test("Only a direct local production proxy separates client rate limits", async (t) => {
+  for (const [production, peer, separate] of [
+    [true, "127.0.0.1", true],
+    [true, "192.0.2.1", false],
+    [false, "127.0.0.1", false],
+  ]) {
+    const app = createApp({ filename: ":memory:", production });
+    t.after(() => app.close());
+    for (const [mode, limit] of [
+      ["register", 5],
+      ["login", 12],
+    ]) {
+      const send = (ip) =>
+        app.inject({
+          method: "POST",
+          url: "/api/v1/auth/" + mode,
+          remoteAddress: peer,
+          headers: { "x-impivaara": "1", "x-forwarded-for": ip },
+          payload: {},
+        });
+      for (let i = 0; i < limit; i++)
+        assert.equal((await send("192.0.2.10")).statusCode, 400);
+      assert.equal((await send("192.0.2.10")).statusCode, 429);
+      assert.equal((await send("192.0.2.11")).statusCode, separate ? 400 : 429);
+    }
+  }
+});

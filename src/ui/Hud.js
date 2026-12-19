@@ -1,6 +1,5 @@
 import { AdvancedDynamicTexture } from "@babylonjs/gui/2D";
 import FpsDisplay from "./FpsDisplay.js";
-import PositionDisplay from "./PositionDisplay.js";
 import LoadingDisplay from "./LoadingDisplay.js";
 import ClockDisplay from "./ClockDisplay.js";
 import { GameState } from "../orienteering/RaceClock.js";
@@ -8,7 +7,6 @@ export default class Hud {
   /** @param {import("../orienteering/Race.js").Race} race */
   constructor(race) {
     this.fpsDisplay = new FpsDisplay();
-    this.posDisplay = new PositionDisplay();
     this.loadingDisplay = new LoadingDisplay();
     this.clockDisplay = new ClockDisplay();
 
@@ -47,19 +45,16 @@ export default class Hud {
     // Näytöt
     const advancedTexture = AdvancedDynamicTexture.CreateFullscreenUI("myUI");
     advancedTexture.addControl(this.fpsDisplay.getControl());
-    advancedTexture.addControl(this.posDisplay.getControl());
     advancedTexture.addControl(this.loadingDisplay.getControl());
   }
   /**
    * @param {import("@babylonjs/core").Engine} engine
-   * @param {import("@babylonjs/core").Vector3} position
    * @param {import("../orienteering/Race.js").Race} race
    * @param {number|null} pace
    * @param {number} bpm
    */
-  update(engine, position, race, pace, bpm) {
+  update(engine, race, pace, bpm) {
     this.fpsDisplay.updateFps(engine);
-    this.posDisplay.updatePos(position.x, position.y, position.z);
     const starting =
       race.state === GameState.COUNTDOWN ||
       (race.state === GameState.RUNNING && !race.previous);

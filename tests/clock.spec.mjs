@@ -126,3 +126,39 @@ test("Speed switches scale only future race time including splits", () => {
   expect(race.elapsed).toBe(5500);
   expect(race.previous.legTime).toBe(3500);
 });
+
+test("Route sampling follows race seconds and keeps punches and the finish", () => {
+  for (const speed of [1, 2]) {
+    const race = new Race([
+      { x: 0, z: 0 },
+      { x: 9, z: 0 },
+      { x: 17, z: 0 },
+    ]);
+    race.setSpeed(speed);
+    race.countdown(0);
+    for (let i = 0; i <= 35; i++)
+      race.track({ x: i * 0.4, z: 0 }, race.startTime + (100 * i) / speed);
+    expect(race.route.map((p) => p.x)).toEqual([0, 4, 6, 8, 12, 14]);
+    expect(race.splits.map((s) => s.elapsed)).toEqual([1500, 3500]);
+    expect(race.splits.reduce((sum, s) => sum + s.distance, 0)).toBeCloseTo(14);
+  }
+});
+test("Route sampling skips idle duplicates and keeps sharp turns and retirement", () => {
+  const race = new Race([
+    { x: 0, z: 0 },
+    { x: 50, z: 0 },
+  ]);
+  race.countdown(0);
+  const t = race.startTime;
+  race.track({ x: 0, z: 0 }, t);
+  race.track({ x: 0, z: 0 }, t + 2000);
+  race.track({ x: 2, z: 0 }, t + 2400);
+  race.track({ x: 2, z: 2 }, t + 2800);
+  race.retire(t + 2900);
+  expect(race.route).toEqual([
+    { x: 0, z: 0 },
+    { x: 2, z: 0 },
+    { x: 2, z: 2 },
+  ]);
+  expect(race.distance).toBe(4);
+});

@@ -15,8 +15,7 @@ export function ascent(map, route) {
   return Math.round(total * 10) / 10;
 }
 
-export function settle(db) {
-  const cutoff = raceDays()[0];
+export function settle(db, cutoff = raceDays()[0]) {
   const pending = db.prepare("SELECT id FROM courses WHERE awarded=0 AND race_date<=?");
   // Older servers could still submit results without ascent or a first-finisher star.
   const incomplete = db.prepare(`SELECT DISTINCT a.course_id AS id FROM results r

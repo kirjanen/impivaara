@@ -1,3 +1,5 @@
+import { gzipSync } from "node:zlib";
+import { expireRoutes } from "../src/results.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "../src/app.js";
@@ -199,7 +201,9 @@ test("Daily starts respect the window, results and ties are ranked by game time"
   assert.ok(rows.every((r) => !r.medal && !r.lowest && !r.shortest));
   const totals = async () => (await call(user, "achievements")).json();
   assert.equal((await totals()).players[0].stars, 1);
-  app.db.prepare("UPDATE courses SET race_date='2000-01-01' WHERE id=?").run(id);
+  app.db.prepare("UPDATE courses SET race_date='2000-01-01' WHERE id=?").run(list[0].id);
+  app.db.prepare("UPDATE courses SET race_date=? WHERE id=?").run(list[0].date, id);
+  assert.equal(expireRoutes(app.db), 0);
   const final = await totals();
   assert.deepEqual(
     final.players.map((p) => [p.gold, p.silver, p.bronze, p.stars]),
@@ -213,6 +217,21 @@ test("Daily starts respect the window, results and ties are ranked by game time"
   assert.deepEqual(
     (await call(user, "attempts/" + attempt.attemptId + "/route")).json().route,
     route,
+  );
+  app.db.prepare("UPDATE courses SET race_date='2000-01-02' WHERE id=?").run(id);
+  assert.equal(expireRoutes(app.db), 3);
+  assert.equal(expireRoutes(app.db), 0);
+  assert.equal(app.db.prepare("SELECT sum(length(route)) n FROM results").get().n, 0);
+  assert.equal(
+    (await call(user, "attempts/" + attempt.attemptId + "/route")).statusCode,
+    404,
+  );
+  assert.deepEqual(await totals(), final);
+  const history = (await call(user, "courses/" + id + "/results")).json();
+  assert.deepEqual(history.splits, legs);
+  assert.deepEqual(
+    history.results.map((r) => [r.elapsed, r.distance, r.ascent]),
+    rows.map((r) => [r.elapsed, r.distance, r.ascent]),
   );
   assert.equal((await call("", "courses/" + id + "/results")).statusCode, 401);
   const retired = (await start(list[1].id)).json();
@@ -233,4 +252,54 @@ test("Daily starts respect the window, results and ties are ranked by game time"
     (await call(user, "courses/" + list[1].id + "/results")).json().results,
     [],
   );
+});
+
+test("Tracks unlock only after the viewer finishes or retires in this race, or it closes", async (t) => {
+  const { app, call, user, player } = await setup(t);
+  const viewer = await player("Viewer");
+  const spectator = await player("Spectator");
+  const list = (await call(user, "daily")).json().courses;
+  const id = list[5].id;
+  const start = async (cookie, course = id) =>
+    (
+      await call(cookie, "courses/" + course + "/start", {
+        mode: "competition",
+        generatorVersion: 1,
+      })
+    ).json().attemptId;
+  const winner = await start(user);
+  app.db
+    .prepare("UPDATE attempts SET status='finished',ended_at=? WHERE id=?")
+    .run(Date.now(), winner);
+  const route = [
+    [10, 20],
+    [30, 40],
+  ];
+  app.db
+    .prepare(
+      "INSERT INTO results(attempt_id,elapsed_ms,distance,route,ascent,pioneer) VALUES(?,50000,100,?,2,1)",
+    )
+    .run(winner, gzipSync(JSON.stringify({ route, rocks: [] })));
+  async function check(cookie, allowed) {
+    const standings = (await call(cookie, "courses/" + id + "/results")).json();
+    assert.equal(standings.results.length, 1);
+    assert.equal(standings.canViewRoutes, allowed);
+    const response = await call(cookie, "attempts/" + winner + "/route");
+    assert.equal(response.statusCode, allowed ? 200 : 403);
+    if (allowed) assert.deepEqual(response.json().route, route);
+    else assert.deepEqual(response.json(), { error: "route_locked" });
+  }
+  await check(user, true);
+  await check(viewer, false);
+  const other = await start(viewer, list[4].id);
+  await call(viewer, "attempts/" + other + "/retire", {});
+  await check(viewer, false);
+  const mine = await start(viewer);
+  await check(viewer, false);
+  await call(viewer, "attempts/" + mine + "/retire", {});
+  await check(viewer, true);
+  await check(spectator, false);
+  app.db.prepare("UPDATE courses SET race_date='2000-01-01' WHERE id=?").run(list[0].id);
+  app.db.prepare("UPDATE courses SET race_date=? WHERE id=?").run(list[0].date, id);
+  await check(spectator, true);
 });

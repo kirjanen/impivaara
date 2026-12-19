@@ -16,7 +16,7 @@ export const config = {
     largeScale: 1.8,
   },
   player: { speed: 0.15, eyeHeight: 1.6, swimEyeRatio: 0.3, swimSpeedRatio: 0.1 },
-  headLight: { angle: Math.PI / 3, range: 80, intensity: 1.2 },
+  headLight: { angle: Math.PI / 3, range: 80, intensity: 1.68 },
   game: {
     countdownSeconds: 5,
     goSeconds: 1,
