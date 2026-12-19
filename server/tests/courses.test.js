@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { expireRoutes } from "../src/results.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -251,4 +252,54 @@ test("Daily starts respect the window, results and ties are ranked by game time"
     (await call(user, "courses/" + list[1].id + "/results")).json().results,
     [],
   );
+});
+
+test("Tracks unlock only after the viewer finishes or retires in this race, or it closes", async (t) => {
+  const { app, call, user, player } = await setup(t);
+  const viewer = await player("Viewer");
+  const spectator = await player("Spectator");
+  const list = (await call(user, "daily")).json().courses;
+  const id = list[5].id;
+  const start = async (cookie, course = id) =>
+    (
+      await call(cookie, "courses/" + course + "/start", {
+        mode: "competition",
+        generatorVersion: 1,
+      })
+    ).json().attemptId;
+  const winner = await start(user);
+  app.db
+    .prepare("UPDATE attempts SET status='finished',ended_at=? WHERE id=?")
+    .run(Date.now(), winner);
+  const route = [
+    [10, 20],
+    [30, 40],
+  ];
+  app.db
+    .prepare(
+      "INSERT INTO results(attempt_id,elapsed_ms,distance,route,ascent,pioneer) VALUES(?,50000,100,?,2,1)",
+    )
+    .run(winner, gzipSync(JSON.stringify({ route, rocks: [] })));
+  async function check(cookie, allowed) {
+    const standings = (await call(cookie, "courses/" + id + "/results")).json();
+    assert.equal(standings.results.length, 1);
+    assert.equal(standings.canViewRoutes, allowed);
+    const response = await call(cookie, "attempts/" + winner + "/route");
+    assert.equal(response.statusCode, allowed ? 200 : 403);
+    if (allowed) assert.deepEqual(response.json().route, route);
+    else assert.deepEqual(response.json(), { error: "route_locked" });
+  }
+  await check(user, true);
+  await check(viewer, false);
+  const other = await start(viewer, list[4].id);
+  await call(viewer, "attempts/" + other + "/retire", {});
+  await check(viewer, false);
+  const mine = await start(viewer);
+  await check(viewer, false);
+  await call(viewer, "attempts/" + mine + "/retire", {});
+  await check(viewer, true);
+  await check(spectator, false);
+  app.db.prepare("UPDATE courses SET race_date='2000-01-01' WHERE id=?").run(list[0].id);
+  app.db.prepare("UPDATE courses SET race_date=? WHERE id=?").run(list[0].date, id);
+  await check(spectator, true);
 });

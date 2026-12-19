@@ -66,6 +66,9 @@ test("Player can register, reload, sign out and log in from the menu", async ({
     await expect(page.locator("#finishers")).toBeHidden();
     await page.locator("#standings form button").click();
     const today = rows.nth(5);
+    await today.locator("button").last().click();
+    await expect(page.locator("#finishers")).toContainText("Reitit avautuvat");
+    await page.locator("#standings form button").click();
     await today.locator("button").first().click();
     await page.locator("#course-start").click();
     await expect(page.locator("#retire")).toBeVisible({ timeout: 35000 });
@@ -134,6 +137,19 @@ test("Player can register, reload, sign out and log in from the menu", async ({
     await expect(page.locator("#awards .me td")).toHaveCount(6);
     await expect(page.locator("#awards .me td").last()).toHaveText("1");
     await expect(page.locator("#awards .me td").nth(4)).toHaveText("1");
+    await page.locator("#awards form button").click();
+    await account.click();
+    await expect(account).toHaveText("KIRJAUDU");
+    await account.click();
+    await page.getByRole("button", { name: "Luo tunnus" }).click();
+    await name.fill("Koivu_2");
+    await password.fill(phrase);
+    await submit.click();
+    await courses.click();
+    await today.locator("button").last().click();
+    await expect(page.locator("#finishers tbody")).toContainText("Kuusi_ä7");
+    await expect(page.locator("#finishers")).toContainText("Reitit avautuvat");
+    await expect(page.locator("#finishers tbody button")).toHaveCount(0);
   } finally {
     await web?.close();
     await app.close();

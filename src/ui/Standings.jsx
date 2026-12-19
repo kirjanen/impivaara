@@ -142,7 +142,9 @@ function SplitTimes({ splits }) {
 export function Standings({ course, onClose }) {
   const { data, status } = useData(
     "courses/" + course.id + "/results",
-    /** @type {{results:Result[],splits?:Split[]}} */ ({ results: [] }),
+    /** @type {{results:Result[],splits?:Split[],canViewRoutes?:boolean}} */ ({
+      results: [],
+    }),
     "Haetaan tuloksia…",
     "Tuloksia ei saatu palvelimelta.",
   );
@@ -164,13 +166,23 @@ export function Standings({ course, onClose }) {
       Math.round(r.distance) + " m",
       r.ascent == null ? "-" : r.ascent.toFixed(1).replace(".", ",") + " m",
       <Badges result={r} />,
-      <button aria-label={"Reitti · " + r.username} onClick={() => setRoute(r)}>
-        Reitti
-      </button>,
+      data.canViewRoutes ? (
+        <button aria-label={"Reitti · " + r.username} onClick={() => setRoute(r)}>
+          Reitti
+        </button>
+      ) : (
+        "-"
+      ),
     ],
   }));
   const finishers = (
     <>
+      {!status && !data.canViewRoutes && (
+        <p className="course-note">
+          Reitit avautuvat oman maaliintulon tai keskeytyksen jälkeen tai kisan
+          sulkeuduttua.
+        </p>
+      )}
       {!rows.length && <p role="status">{status || "Ei vielä tuloksia."}</p>}
       <div className="standing-scroll">
         <SortableTable

@@ -48,7 +48,10 @@ Run `npm run dev` for the game with registration and login enabled.
 The standalone game and default static builds support guest play without
 sending authentication requests. For a build served with a same-origin API,
 set `VITE_API_ENABLED=true` when building. Run the server with
-`NODE_ENV=production` behind HTTPS for Secure cookies.
+`NODE_ENV=production` behind HTTPS for Secure cookies. Production trusts only the
+direct proxy at 127.0.0.1. Run Caddy locally with the API upstream at
+127.0.0.1:3000 and its default forwarded header handling. Development ignores
+forwarded addresses.
 
 - `GET /api/v1/me` returns the current user or `{"user":null}`.
 - `POST /api/v1/auth/register` and `POST /api/v1/auth/login` accept JSON
@@ -76,7 +79,9 @@ height along the stored track, clamped to water level and rounded to 0.1 m.
 
 The trophy opens GET `/api/v1/courses/{id}/results`. Logged-in players
 can view finished competitors' tracks via GET `/api/v1/attempts/{id}/route`
-even before starting. This reveals the course. Daily finishes submit game time
+after finishing or retiring in that race, or once the race closes and remains
+on the schedule. The results API returns `canViewRoutes` for the current player.
+Daily finishes submit game time
 in milliseconds, distance in metres, sampled x/z points and rock markers.
 The track records one position per race-clock second while moving, plus
 punches and sharp turns. Leg distances still use every movement update.

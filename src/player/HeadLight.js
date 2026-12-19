@@ -13,7 +13,8 @@ export default class HeadLight {
       new Vector3(0, 70, -10),
       new Vector3(1, 0, 1),
       config.headLight.angle,
-      28.0,
+      // Offset the brighter center at the cone edge (30 degrees).
+      30.34,
       scene,
     );
     light.shadowEnabled = false;

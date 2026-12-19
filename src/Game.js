@@ -84,7 +84,6 @@ class Game {
     );
     this.ui.update(
       this.engine,
-      camera.position,
       this.race,
       this.player.pace.seconds,
       this.player.heart.bpm,

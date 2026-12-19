@@ -78,7 +78,8 @@ export function Competitions({ launch, onClose }) {
         </div>
         <p className="course-note">
           Yksi yritys per kisa. Vanhin avoin kisa sulkeutuu keskiyöllä Suomen aikaa. Tule
-          maaliin ennen sitä. Pokaalista näet tulokset ja reitit.
+          maaliin ennen sitä. Pokaalista näet tulokset. Reitit avautuvat oman suorituksen
+          jälkeen tai kisan sulkeuduttua.
         </p>
       </Dialog>
       {confirm && (

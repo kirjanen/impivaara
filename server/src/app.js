@@ -5,9 +5,16 @@ import { openDatabase } from "./database.js";
 export function createApp({
   filename,
   logger = false,
-  secureCookies = process.env.NODE_ENV === "production",
+  production = process.env.NODE_ENV === "production",
+  secureCookies = production,
 } = {}) {
-  const app = Fastify({ logger });
+  // Caddy connects directly to the IPv4 loopback listener in production.
+  const app = Fastify({
+    logger,
+    trustProxy: production
+      ? (address, hop) => hop === 0 && address === "127.0.0.1"
+      : false,
+  });
   const db = openDatabase(filename);
   app.decorate("db", db);
   app.addHook("onClose", async () => {
