@@ -70,8 +70,7 @@ today, are open. The preceding date and tomorrow are shown as disabled.
 Each account gets a single start per daily event, even after retirement.
 Results must arrive before the five-day window closes at Helsinki midnight.
 GET `/api/v1/achievements` returns the signed-in player and all award winners.
-First finish earns a star immediately. The first standings or achievements
-request after closing finalizes medals and stars once, including tied winners.
+First finish earns a star immediately. The server finalizes medals and stars once after closing, including tied winners.
 Shortest distance uses recorded metres. Ascent sums positive changes in terrain
 height along the stored track, clamped to water level and rounded to 0.1 m.
 
@@ -79,6 +78,8 @@ The trophy opens GET `/api/v1/courses/{id}/results`. Logged-in players
 can view finished competitors' tracks via GET `/api/v1/attempts/{id}/route`
 even before starting. This reveals the course. Daily finishes submit game time
 in milliseconds, distance in metres, sampled x/z points and rock markers.
+The track records one position per race-clock second while moving, plus
+punches and sharp turns. Leg distances still use every movement update.
 The server checks the track against the ordered flags, but relies on the
 game for timing. Equal displayed times share a rank.
 
@@ -87,6 +88,11 @@ milliseconds and individual leg distances in metres. The results endpoint
 returns these as `splits`, ranked per leg and cumulatively at each control.
 Older runs without timestamps are omitted from split comparisons. Starts
 include unfinished competitions and exclude practice.
+
+Daily replay data expires when the race leaves the seven-day schedule. The server
+checks at startup, on schedule requests and once a minute for a Helsinki date
+change. The visible closed race keeps its tracks. Results, ascent, splits and
+awards remain available. SQLite reuses freed pages for future writes.
 
 The separate manual courses remain available via the API only.
 Manage them locally from the root of the repository.

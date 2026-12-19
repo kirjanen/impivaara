@@ -43,21 +43,10 @@ export function endAttempt(attempt, finished, race, rocks) {
     race?.splits.map(({ elapsed, distance }) => ({ elapsed, distance })) ?? [];
   if (!finished || !race)
     return api("attempts/" + attempt.attemptId + "/retire", { splits });
-  const route = [];
-  let last;
-  for (const p of race.route) {
-    if (
-      last &&
-      Math.hypot(p.x - last.x, p.z - last.z) < 0.5 &&
-      p !== race.route.at(-1) &&
-      !race.controls.some(
-        (flag) => Math.hypot(p.x - flag.x, p.z - flag.z) <= config.game.punchRadius,
-      )
-    )
-      continue;
-    route.push([Math.round(p.x * 100) / 100, Math.round(p.z * 100) / 100]);
-    last = p;
-  }
+  const route = race.route.map(({ x, z }) => [
+    Math.round(x * 100) / 100,
+    Math.round(z * 100) / 100,
+  ]);
   return api("attempts/" + attempt.attemptId + "/finish", {
     splits,
     elapsed: Math.floor(race.elapsed),

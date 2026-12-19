@@ -11,6 +11,8 @@ export class Race extends RaceClock {
     this.lastPosition = { ...controls[0] };
     /** @type {{x:number,z:number}[]} */
     this.route = [];
+    this.routeSecond = -1;
+    this.unsampledDistance = 0;
     this.distance = 0;
     /** @type {{control:number, elapsed:number, legTime:number,distance:number,line:number}[]} */
     this.splits = [];
@@ -26,17 +28,37 @@ export class Race extends RaceClock {
       ? null
       : this.elapsed - (this.previous?.elapsed ?? 0);
   }
+  /** @param {{x:number,z:number}} point */
+  savePoint(point) {
+    const last = this.route.at(-1);
+    if (!last || last.x !== point.x || last.z !== point.z)
+      this.route.push({ x: point.x, z: point.z });
+    this.unsampledDistance = 0;
+  }
+  retire(now = performance.now()) {
+    if (this.state === GameState.RUNNING) this.savePoint(this.lastPosition);
+    super.retire(now);
+  }
   /** @param {{x:number,z:number}} position */
   track(position, now = performance.now()) {
     this.update(now);
     if (this.state === GameState.RUNNING) {
-      const last = this.route.at(-1);
-      if (!last || last.x !== position.x || last.z !== position.z)
-        this.route.push({ x: position.x, z: position.z });
-      this.distance += Math.hypot(
+      const step = Math.hypot(
         position.x - this.lastPosition.x,
         position.z - this.lastPosition.z,
       );
+      this.distance += step;
+      const last = this.route.at(-1);
+      const travel = this.unsampledDistance + step;
+      // Preserve tight turns before a chord can shorten the route significantly.
+      if (last && Math.hypot(position.x - last.x, position.z - last.z) < travel * 0.97)
+        this.savePoint(this.lastPosition);
+      this.unsampledDistance += step;
+      const second = Math.floor(this.elapsed / 1000);
+      if (second !== this.routeSecond) {
+        this.savePoint(position);
+        this.routeSecond = second;
+      }
     }
     this.lastPosition.x = position.x;
     this.lastPosition.z = position.z;
@@ -47,6 +69,7 @@ export class Race extends RaceClock {
       Math.hypot(position.x - target.x, position.z - target.z) > config.game.punchRadius
     )
       return;
+    this.savePoint(position);
     const legTime = this.elapsed - (this.previous?.elapsed ?? 0);
     const from = this.centres[control - 1],
       to = this.centres[control];

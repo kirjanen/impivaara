@@ -1,3 +1,4 @@
+import { raceDays } from "./calendar.js";
 import { splitQuery } from "./splits.js";
 import { ascent, settle, achievements } from "./awards.js";
 import { gzipSync, gunzipSync } from "node:zlib";
@@ -58,6 +59,20 @@ export function validateResult(body, attempt) {
   };
 }
 
+// The oldest visible race is closed but still has playable routes.
+// Keep its results and release only older tracks after awards are final.
+export function expireRoutes(db, cutoff = raceDays()[0]) {
+  settle(db, cutoff);
+  // The original schema requires a non-null BLOB. An empty blob marks expiry.
+  return db
+    .prepare(
+      `UPDATE results SET route=X'' WHERE length(route)>0 AND ascent IS NOT NULL AND attempt_id IN (
+ SELECT a.id FROM attempts a JOIN courses c ON c.id=a.course_id
+ WHERE c.race_date<? AND c.awarded=1 AND a.mode='competition' AND a.status='finished')`,
+    )
+    .run(cutoff).changes;
+}
+
 export async function resultRoutes(app) {
   const db = app.db;
   const splits = splitQuery(db);
@@ -78,9 +93,9 @@ export async function resultRoutes(app) {
   const getRoute =
     db.prepare(`SELECT r.route,m.seed AS mapSeed,c.course_seed AS courseSeed,m.generator_version AS generatorVersion
  FROM results r JOIN attempts a ON a.id=r.attempt_id JOIN courses c ON c.id=a.course_id JOIN maps m ON m.id=c.map_id
- WHERE a.id=? AND a.mode='competition' AND a.status='finished'`);
+ WHERE a.id=? AND a.mode='competition' AND a.status='finished' AND length(r.route)>0 AND (c.race_date IS NULL OR c.race_date>=?)`);
   app.get("/attempts/:id/route", async (request, reply) => {
-    const row = getRoute.get(request.params.id);
+    const row = getRoute.get(request.params.id, raceDays()[0]);
     if (!row) return reply.code(404).send({ error: "route_not_found" });
     const { route, ...seeds } = row;
     return { ...seeds, ...JSON.parse(gunzipSync(route).toString()) };

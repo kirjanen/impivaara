@@ -1,6 +1,6 @@
 import { validSplits } from "./splits.js";
 import { dailyCourses, raceDays } from "./calendar.js";
-import { resultRoutes, validateResult } from "./results.js";
+import { expireRoutes, resultRoutes, validateResult } from "./results.js";
 export async function courses(app, { getUser }) {
   const db = app.db;
   app.decorateRequest("player", null);
@@ -15,10 +15,28 @@ export async function courses(app, { getUser }) {
  WHERE c.active=1 AND c.race_date IS NULL ORDER BY c.id DESC`);
   app.get("/courses", async (request) => ({ courses: list.all(request.player.id) }));
 
+  let lastCutoff;
+  function refreshCalendar() {
+    const cutoff = raceDays()[0];
+    if (cutoff === lastCutoff) return;
+    expireRoutes(db, cutoff);
+    lastCutoff = cutoff;
+  }
+  refreshCalendar();
+  const timer = setInterval(() => {
+    try {
+      refreshCalendar();
+    } catch (error) {
+      app.log.error(error, "Route cleanup failed");
+    }
+  }, 60000);
+  timer.unref();
+  app.addHook("onClose", async () => clearInterval(timer));
   app.register(resultRoutes);
-  app.get("/daily", async (request) => ({
-    courses: dailyCourses(db, request.player.id),
-  }));
+  app.get("/daily", async (request) => {
+    refreshCalendar();
+    return { courses: dailyCourses(db, request.player.id) };
+  });
   const find =
     db.prepare(`SELECT c.race_date,c.name,c.course_seed AS courseSeed,m.seed AS mapSeed,m.generator_version AS generatorVersion
  FROM courses c JOIN maps m ON m.id=c.map_id WHERE c.id=? AND c.active=1`);
