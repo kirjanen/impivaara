@@ -32,7 +32,7 @@ export default function MainMenu({
       </div>
       <h1>Impivaara</h1>
       <div className="actions">
-        <button id="start" onClick={onPractice} disabled={busy}>
+        <button id="start" autoFocus onClick={onPractice} disabled={busy}>
           HARJOITUS{" "}
           <svg viewBox="0 0 24 24">
             <path d="M3 12h17m-7-7 7 7-7 7" />

@@ -18,7 +18,7 @@ textarea,
   user-select: text;
 }
 canvas,
-main {
+#menu {
   width: 100%;
   height: 100%;
   position: fixed;
@@ -28,7 +28,7 @@ main {
   touch-action: none;
   outline: none;
 }
-main {
+#menu {
   background: #102e40;
   isolation: isolate;
   overflow: auto;
@@ -40,7 +40,7 @@ main {
 #landscape {
   z-index: -2;
 }
-main:before {
+#menu:before {
   content: "";
   position: fixed;
   inset: 0;
@@ -52,7 +52,7 @@ main:before {
   );
   z-index: -1;
 }
-section {
+#main-menu {
   margin: auto 0 auto 9vw;
   padding: 32px 0;
 }
@@ -176,7 +176,7 @@ form button {
   font-size: 15px;
 }
 @media (max-width: 700px) {
-  section {
+  #main-menu {
     margin-left: 7vw;
     width: 86vw;
   }
@@ -186,12 +186,12 @@ form button {
   .actions {
     width: min(100%, 330px);
   }
-  main:before {
+  #menu:before {
     background: linear-gradient(90deg, #041521ed, #04152166);
   }
 }
 @media (max-height: 520px) {
-  section {
+  #main-menu {
     padding: 12px 0;
   }
   h1 {
@@ -203,7 +203,7 @@ form button {
   }
 }
 @media (orientation: portrait) {
-  section {
+  #main-menu {
     margin-top: 10vh;
   }
   button {
@@ -212,7 +212,7 @@ form button {
   h1 {
     margin-bottom: 4vh;
   }
-  main:before {
+  #menu:before {
     background: linear-gradient(
       180deg,
       #04152124,
@@ -298,9 +298,6 @@ form button {
   text-underline-offset: 3px;
 }
 
-:is(#courses, #achievements):enabled small {
-  display: none;
-}
 :is(#courses, #achievements):enabled:hover {
   color: #ff995d;
 }
@@ -511,9 +508,6 @@ form button {
 #standings [role="tab"]:focus-visible {
   outline: 2px solid #faf8eb;
   outline-offset: -3px;
-}
-#standings [role="tab"]:disabled {
-  opacity: 0.6;
 }
 #legs thead th {
   position: sticky;

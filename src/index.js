@@ -4,32 +4,26 @@ import App from "./ui/App.jsx";
 import { beginAttempt, endAttempt, CourseError } from "./ui/Courses.js";
 import { courseLink, courseSeeds } from "./seeds.js";
 
-import { drawLandscape } from "./ui/landscape.js";
-
 /** @param {string} id */
 function element(id) {
   const el = document.getElementById(id);
   if (!el) throw new Error("Missing #" + id);
   return el;
 }
-const menu = element("menu");
+
 const canvas = element("renderCanvas");
-const help = /** @type {HTMLDialogElement} */ (element("title").closest("dialog"));
-const background = /** @type {HTMLCanvasElement} */ (element("landscape"));
-const redraw = () => drawLandscape(background);
-window.addEventListener("resize", redraw);
 async function exitGameFullscreen() {
   if (document.fullscreenElement === document.documentElement) {
     await document.exitFullscreen().catch(() => {});
   }
 }
 
-const root = createRoot(element("main-menu"));
+const root = createRoot(element("app"));
 let state = { busy: false, status: "" };
 /** @param {typeof state} changes */
 function updateMenu(changes) {
   state = changes;
-  root.render(createElement(App, { ...state, launch, onHelp: () => help.showModal() }));
+  root.render(createElement(App, { ...state, launch }));
 }
 updateMenu(state);
 
@@ -92,18 +86,14 @@ async function launch(course) {
       app.engine.dispose();
       canvas.hidden = true;
       await exitGameFullscreen();
-      canvas.before(menu);
-      updateMenu({ busy: false, status: "" });
 
-      window.addEventListener("resize", redraw);
-      redraw();
-      requestAnimationFrame(() => menu.querySelector("button")?.focus());
+      updateMenu({ busy: false, status: "" });
     }, closeAttempt);
     if (import.meta.env.DEV && import.meta.env.MODE === "smoke")
       Object.assign(window, { __impivaara: app });
-    window.removeEventListener("resize", redraw);
+
     root.render(null);
-    menu.remove();
+
     canvas.focus();
     window.addEventListener("resize", resizeGame);
   } catch (error) {
@@ -120,4 +110,3 @@ async function launch(course) {
     console.error(error);
   }
 }
-redraw();

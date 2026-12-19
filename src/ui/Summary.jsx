@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Dialog } from "./Dialog.jsx";
 import { SortableTable } from "./SortableTable.jsx";
 import { GameState } from "../orienteering/RaceClock.js";
-import { formatTime, formatPace } from "./ClockDisplay.js";
+import { formatTime, formatPace } from "./format.js";
 import "./results.css";
 
 /** @param {number} time @param {number} metres */

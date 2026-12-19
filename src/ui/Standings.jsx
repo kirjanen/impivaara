@@ -3,7 +3,7 @@ import { Dialog } from "./Dialog.jsx";
 import { SortableTable } from "./SortableTable.jsx";
 import { Tabs } from "./Tabs.jsx";
 import { api } from "./Courses.js";
-import { formatTime } from "./ClockDisplay.js";
+import { formatTime } from "./format.js";
 import { SavedRoute } from "./Routes.jsx";
 
 /** @typedef {{attemptId:number,rank:number,username:string,elapsed:number,distance:number,ascent:number|null,medal:number|null,pioneer:number,lowest:number,shortest:number}} Result */
