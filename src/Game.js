@@ -1,6 +1,6 @@
 import { Undergrowth } from "./environment/Undergrowth.js";
 import { groundMask } from "./terrain/GroundCover.js";
-import { showRoute } from "./ui/RouteMap.js";
+
 import { showResults } from "./ui/Results.js";
 import { GameState } from "./orienteering/RaceClock.js";
 import Hud from "./ui/Hud.js";
@@ -117,18 +117,22 @@ class Game {
         distance * distance;
   }
   /** @param {()=>void} returnToMenu
-   * @param {(finished:boolean,race:Race,rocks:number[][])=>void} onEnd */
+   * @param {(finished:boolean,race:Race,rocks:number[][])=>import("./ui/Summary.jsx").RunInfo | undefined} onEnd */
   start(returnToMenu, onEnd) {
     void this.loadEnvironment();
     const endRace = () => {
-      onEnd(this.race.state === GameState.FINISHED, this.race, this.map.rockMarkers);
+      const info = onEnd(
+        this.race.state === GameState.FINISHED,
+        this.race,
+        this.map.rockMarkers,
+      );
       this.engine.stopRenderLoop();
       this.player.camera.detachControl();
       this.ui.controls.remove();
       this.ui.startSignal.remove();
       const results = () => {
         this.ui.clockDisplay.panel.remove();
-        showResults(this.race, () => showRoute(this.race, this.map, returnToMenu));
+        showResults(this.race, returnToMenu, this.map, info);
       };
       if (this.race.state === GameState.FINISHED) window.setTimeout(results, 1800);
       else results();

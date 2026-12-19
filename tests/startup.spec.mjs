@@ -413,13 +413,6 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
         };
       });
     const firstWorld = await fingerprint();
-    const practiceLink = await page.locator("#course-link").getAttribute("href");
-    expect(new URL(practiceLink).searchParams.get("mapSeed")).toBe(
-      firstWorld.seeds.mapSeed,
-    );
-    expect(new URL(practiceLink).searchParams.get("courseSeed")).toBe(
-      firstWorld.seeds.courseSeed,
-    );
     const restingDistance = await page.evaluate(() => window.__impivaara.map.translate.z);
     expect(restingDistance).toBeCloseTo(config.map.restingDistance);
     await page.keyboard.down("w");
@@ -609,6 +602,14 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await expect(page.locator("#race-times")).toContainText("Maalissa");
     const results = page.locator("#results");
     await expect(results).toBeVisible();
+    await expect(page.locator("#course-link")).toBeVisible();
+    const practiceLink = await page.locator("#course-link").getAttribute("href");
+    expect(new URL(practiceLink).searchParams.get("mapSeed")).toBe(
+      firstWorld.seeds.mapSeed,
+    );
+    expect(new URL(practiceLink).searchParams.get("courseSeed")).toBe(
+      firstWorld.seeds.courseSeed,
+    );
     expect(await fullscreen()).toBe(true);
     await expect(results.locator("tbody tr")).toHaveCount(finish);
     await expect(results.locator("tbody th").first()).toHaveText("K–1");
