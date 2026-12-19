@@ -49,10 +49,7 @@
     display: block;
   }
   #results thead {
-    position: absolute;
-    clip-path: inset(100%);
-    width: 1px;
-    overflow: hidden;
+    display: block;
   }
   #results tr {
     display: grid;

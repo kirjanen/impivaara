@@ -113,48 +113,67 @@
       </dialog>
       <dialog id="standings" aria-labelledby="standings-title">
         <h2 id="standings-title"></h2>
-        <button id="compare-legs" disabled>RASTIVÄLIT</button>
-        <p role="status"></p>
-        <div class="standing-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Sija</th>
-                <th>Nimi</th>
-                <th>Aika</th>
-                <th>Matka</th>
-                <th>Nousu</th>
-                <th>Palkinnot</th>
-                <th>Reitti</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
+        <div role="tablist" aria-label="Kisan tulokset">
+          <button
+            id="results-tab"
+            role="tab"
+            aria-selected="true"
+            aria-controls="finishers"
+          >
+            Tulokset
+          </button>
+          <button
+            id="compare-legs"
+            role="tab"
+            aria-selected="false"
+            tabindex="-1"
+            aria-controls="legs"
+            disabled
+          >
+            Rastivälit
+          </button>
+        </div>
+        <div id="finishers" role="tabpanel" aria-labelledby="results-tab" tabindex="0">
+          <p role="status"></p>
+          <div class="standing-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sija</th>
+                  <th>Nimi</th>
+                  <th>Aika</th>
+                  <th>Matka</th>
+                  <th>Nousu</th>
+                  <th>Palkinnot</th>
+                  <th data-no-sort>Reitti</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="legs" role="tabpanel" aria-labelledby="compare-legs" tabindex="0" hidden>
+          <p id="leg-status" role="status"></p>
+          <p class="course-note">
+            Sija määräytyy rastivälin ajan mukaan. Kokonaissija perustuu aikaan lähdöstä.
+          </p>
+          <div class="standing-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Sija</th>
+                  <th>Nimi</th>
+                  <th>Rastivälin aika</th>
+                  <th>Matka</th>
+                  <th>Väliaika</th>
+                  <th>Kokonaissija</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
         </div>
         <form method="dialog"><button>TAKAISIN</button></form>
-      </dialog>
-      <dialog id="legs" aria-labelledby="legs-title">
-        <h2 id="legs-title"></h2>
-        <p id="leg-status" role="status"></p>
-        <p class="course-note">
-          Sija määräytyy rastivälin ajan mukaan. Kokonaissija perustuu aikaan lähdöstä.
-        </p>
-        <div class="standing-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Sija</th>
-                <th>Nimi</th>
-                <th>Rastivälin aika</th>
-                <th>Matka</th>
-                <th>Väliaika</th>
-                <th>Kokonaissija</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <form method="dialog"><button>TAKAISIN TULOKSIIN</button></form>
       </dialog>
       <dialog id="saved-route" aria-labelledby="saved-title">
         <h2 id="saved-title"></h2>

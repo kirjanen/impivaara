@@ -1,3 +1,4 @@
+import { sortKeys, sortable } from "./TableSort.js";
 import { formatTime } from "./ClockDisplay.js";
 import { config } from "../config.js";
 import { generatorVersion } from "../seeds.js";
@@ -110,20 +111,57 @@ async function standings(course) {
     document.getElementById("compare-legs")
   );
   compare.disabled = true;
+  const resultsTab = /** @type {HTMLButtonElement} */ (
+    document.getElementById("results-tab")
+  );
+  const tabs = [resultsTab, compare];
+  /** @param {HTMLButtonElement} selected */
+  function selectTab(selected) {
+    for (const tab of tabs) {
+      const active = tab === selected;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      document
+        .getElementById(tab.getAttribute("aria-controls") ?? "")
+        ?.toggleAttribute("hidden", !active);
+    }
+  }
+  for (const tab of tabs) {
+    tab.onclick = () => selectTab(tab);
+    tab.onkeydown = (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next =
+        event.key === "Home"
+          ? resultsTab
+          : event.key === "End"
+            ? compare
+            : tab === compare
+              ? resultsTab
+              : compare;
+      if (!next.disabled) {
+        selectTab(next);
+        next.focus();
+      }
+    };
+  }
+  selectTab(resultsTab);
   const board = dialog("standings");
   const status = board.getElementsByTagName("p")[0];
   const body = board.getElementsByTagName("tbody")[0];
   body.replaceChildren();
-  board.querySelector("h2")?.replaceChildren("Tulokset · " + course.name);
+  sortable(body, [5]);
+  board.querySelector("h2")?.replaceChildren("Kisa \u00b7 " + course.name);
   status.textContent = "Haetaan tuloksia…";
   board.showModal();
+  board.querySelector(".standing-scroll")?.scrollTo(0, 0);
   const requestId = String(course.id);
   board.dataset.course = requestId;
   try {
     const { results, splits } = await api("courses/" + course.id + "/results");
     if (board.dataset.course !== requestId) return;
     compare.disabled = false;
-    compare.onclick = () => showLegs(course.name, splits ?? [], Array.isArray(splits));
+    renderLegs(splits ?? [], Array.isArray(splits));
     status.textContent = results.length ? "" : "Ei vielä tuloksia.";
     for (const result of results) {
       const row = body.insertRow();
@@ -135,6 +173,18 @@ async function standings(course) {
         result.ascent == null ? "-" : result.ascent.toFixed(1).replace(".", ",") + " m",
       ])
         row.insertCell().textContent = value;
+      // Medal first, then stars within each medal class.
+      const medal = result.medal ? 4 - result.medal : 0;
+      const stars =
+        Number(result.pioneer) + Number(result.lowest) + Number(result.shortest);
+      sortKeys(row, [
+        result.rank,
+        result.username,
+        result.elapsed,
+        result.distance,
+        result.ascent,
+        medal * 4 + stars,
+      ]);
       const awards = row.insertCell();
       for (const [won, icon, title] of [
         [
@@ -258,6 +308,7 @@ async function showAwards() {
   const body = board.getElementsByTagName("tbody")[0];
   mine.replaceChildren();
   body.replaceChildren();
+  sortable(body, [1, 2, 3, 4, 5]);
   status.textContent = "Haetaan saavutuksia…";
   board.showModal();
   try {
@@ -280,8 +331,9 @@ async function showAwards() {
           mine.append(item);
         }
       }
-      for (const value of [p.username, ...counts, p.starts])
-        row.insertCell().textContent = value;
+      const values = [p.username, ...counts, p.starts];
+      sortKeys(row, values);
+      for (const value of values) row.insertCell().textContent = value;
     }
     status.textContent = "";
   } catch {
@@ -289,14 +341,13 @@ async function showAwards() {
   }
 }
 
-/** @param {string} name
- * @param {boolean} supported
+/** @param {boolean} supported
  * @param {{leg:number,finish:number,username:string,status:string,legRank:number,overallRank:number,legTime:number,elapsed:number,distance:number}[]} splits */
-function showLegs(name, splits, supported) {
-  const board = dialog("legs");
-  board.querySelector("h2")?.replaceChildren("Rastivälit · " + name);
+function renderLegs(splits, supported) {
+  const board = /** @type {HTMLElement} */ (document.getElementById("legs"));
   const body = board.getElementsByTagName("tbody")[0];
   body.replaceChildren();
+  sortable(body);
   const empty = !splits.length;
   board
     .querySelector("#leg-status")
@@ -320,6 +371,14 @@ function showLegs(name, splits, supported) {
       previous = s.leg;
     }
     const row = body.insertRow();
+    sortKeys(row, [
+      s.legRank,
+      s.username,
+      s.legTime,
+      s.distance,
+      s.elapsed,
+      s.overallRank,
+    ]);
     if (s.legRank === 1) row.className = "fastest";
     for (const value of [
       s.legRank + ".",
@@ -331,6 +390,5 @@ function showLegs(name, splits, supported) {
     ])
       row.insertCell().textContent = value;
   }
-  board.showModal();
   board.querySelector(".standing-scroll")?.scrollTo(0, 0);
 }

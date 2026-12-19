@@ -63,7 +63,7 @@ test("Player can register, reload, sign out and log in from the menu", async ({
     await expect(page.locator("#standings")).toContainText("Ei vielä tuloksia");
     await page.locator("#compare-legs").click();
     await expect(page.locator("#leg-status")).toContainText("ei ole tallennettu");
-    await page.locator("#legs form button").click();
+    await expect(page.locator("#finishers")).toBeHidden();
     await page.locator("#standings form button").click();
     const today = rows.nth(5);
     await today.locator("button").first().click();
@@ -92,13 +92,15 @@ test("Player can register, reload, sign out and log in from the menu", async ({
     expect((await finishResponse).status()).toBe(200);
     await expect(page.locator("#attempt-info")).toContainText("Kilpailu");
     await expect(page.locator("#course-link")).toBeHidden();
-    await page.locator("#results button").click();
+    await page.locator("#results form button").click();
     await page.locator("#route-map button").click();
     await page.locator("#courses").click();
     await expect(today.locator("button").first()).toBeDisabled();
     await expect(today).toContainText("Maalissa");
     await today.locator("button").last().click();
-    await expect(page.locator("#standings tbody")).toContainText("Kuusi_ä7");
+    await expect(page.locator("#results-tab")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#legs")).toBeHidden();
+    await expect(page.locator("#finishers tbody")).toContainText("Kuusi_ä7");
     await page.locator("#standings tbody button").click();
     await expect(page.locator("#saved-route canvas")).toBeVisible({ timeout: 10000 });
     expect(
@@ -120,7 +122,9 @@ test("Player can register, reload, sign out and log in from the menu", async ({
       "4–M",
     ]);
     await expect(page.locator("#legs .fastest")).toHaveCount(5);
-    await page.locator("#legs form button").click();
+    await page.locator("#compare-legs").press("ArrowLeft");
+    await expect(page.locator("#results-tab")).toBeFocused();
+    await expect(page.locator("#finishers")).toBeVisible();
     const star = page.locator("#standings tbody span");
     await expect(star).toHaveText("⭐");
     await expect(star).toHaveAttribute("title", "Ensimmäisenä maaliin");

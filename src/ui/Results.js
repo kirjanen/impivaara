@@ -1,3 +1,4 @@
+import { sortKeys, sortable } from "./TableSort.js";
 import { GameState } from "../orienteering/RaceClock.js";
 import { formatPace, formatTime } from "./ClockDisplay.js";
 import "./results.css";
@@ -46,20 +47,39 @@ export function showResults(race, openRoute) {
   const table = dialog.getElementsByTagName("table")[0];
   const body = table.tBodies[0];
   body.replaceChildren();
+  sortable(body);
   let distance = 0,
     line = 0;
   for (const split of race.splits) {
     const i = split.control;
     const label =
       (i === 1 ? "K" : i - 1) + "–" + (!retired && i === race.splits.length ? "M" : i);
-    body.append(row(label, split.legTime, split.elapsed, split.distance, split.line));
+    const leg = row(label, split.legTime, split.elapsed, split.distance, split.line);
+    sortKeys(leg, [
+      i,
+      split.legTime,
+      split.elapsed,
+      split.line > 0 ? split.legTime / split.line : null,
+      split.distance,
+      split.line,
+    ]);
+    body.append(leg);
     distance += split.distance;
     line += split.line;
   }
   if (retired) {
     distance += race.distance;
     const label = (race.splits.length || "K") + "–keskeytys";
-    body.append(row(label, race.currentTime ?? 0, race.elapsed, race.distance, null));
+    const partial = row(label, race.currentTime ?? 0, race.elapsed, race.distance, null);
+    sortKeys(partial, [
+      race.splits.length + 1,
+      race.currentTime,
+      race.elapsed,
+      null,
+      race.distance,
+      null,
+    ]);
+    body.append(partial);
   }
   const summary = dialog.getElementsByTagName("dl")[0];
   summary.replaceChildren();

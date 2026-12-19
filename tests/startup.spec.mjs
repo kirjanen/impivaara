@@ -624,7 +624,14 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       await results.locator("tfoot td").first().innerText(),
     );
     await expect(results.locator("tfoot td").nth(2)).toHaveText(/^\d+:\d{2}$/);
-    await results.getByRole("button").click();
+    const elapsedSort = results.locator("thead th").nth(2);
+    await elapsedSort.click();
+    await expect(elapsedSort).toHaveAttribute("aria-sort", "ascending");
+    await elapsedSort.click();
+    await expect(elapsedSort).toHaveAttribute("aria-sort", "descending");
+    await expect(results.locator("tbody th").first()).toHaveText(finish - 1 + "–M");
+    await expect(results.locator("tfoot th")).toHaveText("Yhteensä");
+    await results.locator("form button").click();
     await expect(results).toBeHidden();
     const routeMap = page.locator("#route-map");
     const checkRoute = async (label) => {
@@ -687,7 +694,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       "5:00",
       "5:00",
     ]);
-    await results.getByRole("button").click();
+    await results.locator("form button").click();
     await expect(page.locator("#start")).toBeEnabled();
     await expect(page.locator("#renderCanvas")).toBeHidden();
     await page.goto(practiceLink);
@@ -714,7 +721,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       "10",
     );
     await expect(results.locator("#race-summary dd").last()).toHaveText("10 m");
-    await results.getByRole("button").click();
+    await results.locator("form button").click();
     await checkRoute("Keskeytyskohta");
     for (const asset of [
       "/mesh/lippu2.babylon",
