@@ -44,7 +44,11 @@ sqlite3 -readonly recovery/impivaara.db 'PRAGMA integrity_check; PRAGMA foreign_
 ```
 
 Jatka vain jos tulos on yksi rivi `ok` ja kohteessa ei ole aikaisempaa kantaa.
-Vaihda Caddyfileen uusi osoite ja tarkista mahdolliset muut viittaukset vanhaan IP-osoitteeseen.
+Kun verkkotunnus säilyy, säilytä Caddyfilen nimet. Vaihda Louhessa pääosoitteen,
+www:n ja Impivaaran A-tietueet uuteen IP-osoitteeseen. Jos käytät wildcardia,
+tarkista ennen sen muuttamista myös muut aliverkkotunnukset. Tarkista AAAA-tietueet.
+Vaiheen 2 paketissa julkinen polku on /impivaara/api ja sisäinen /api.
+Palauta aina saman julkaisun selainpeli, palvelinkoodi ja Caddyfile yhdessä.
 
 ```bash
 nano etc/caddy/Caddyfile
@@ -73,7 +77,9 @@ sudo systemctl enable --now caddy
 systemctl list-timers impivaara-backup.timer
 ```
 
-Salli palomuurissa SSH sekä verkkoliikenne portteihin 80 ja 443. Päivitä mahdollinen DNS.
+Salli palomuurissa SSH sekä verkkoliikenne portteihin 80 ja 443.
+Testaa vaiheen 2 paketin julkinen API komennolla
+`curl -fsS https://impivaara.mikrowatti.fi/impivaara/api/v1/health`.
 Jos käytät Caddyn sisäistä varmentajaa, uuden koneen juurivarmenteeseen täytyy luottaa erikseen.
 Kokeile selaimella kirjautumista, ratoja ja tuloksia ennen liikenteen siirtoa.
 Poista lopuksi palvelimelta siirtopaketti ja väliaikainen purkuhakemisto.

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { createApp } from "../src/app.js";
 
 const credentials = { username: "Mänty-7", password: "a long test phrase 2026" };
-function setup(t) {
-  const app = createApp({ filename: ":memory:", secureCookies: true });
+function setup(t, production = false) {
+  const app = createApp({ filename: ":memory:", production, secureCookies: true });
   t.after(() => app.close());
   const post = (route, payload = credentials, cookie = "") =>
     app.inject({
@@ -56,6 +56,17 @@ test("New account, session rotation, login and logout", async (t) => {
   assert.deepEqual(await me(next), user);
   assert.equal((await post("logout", {}, next)).statusCode, 200);
   assert.equal(await me(next), null);
+});
+
+test("Production sets and clears sessions on the public API path", async (t) => {
+  const { post } = setup(t, true);
+  const registered = await post("register");
+  const login = await post("login");
+  const logout = await post("logout", {}, session(login));
+  for (const response of [registered, login, logout]) {
+    assert.match(response.headers["set-cookie"], /Path=\/impivaara\/api;/);
+    assert.match(response.headers["set-cookie"], /Secure/);
+  }
 });
 
 test("Expired sessions and deleted users have no access", async (t) => {

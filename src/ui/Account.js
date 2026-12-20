@@ -1,3 +1,5 @@
+import { apiV1 } from "./api.js";
+
 /** @type {Record<string,string>} */
 const errors = {
   invalid_username:
@@ -12,7 +14,7 @@ const unavailable = "Yhteys palvelimeen epäonnistui. Yritä uudelleen.";
 /** @param {string} route @param {object} [body]
  * @returns {Promise<string|null>} */
 export async function request(route, body) {
-  const response = await fetch("/api/v1/" + route, {
+  const response = await fetch(apiV1 + route, {
     method: body ? "POST" : "GET",
     headers: body ? { "Content-Type": "application/json", "X-Impivaara": "1" } : {},
     body: body ? JSON.stringify(body) : undefined,

@@ -51,7 +51,9 @@ set `VITE_API_ENABLED=true` when building. Run the server with
 `NODE_ENV=production` behind HTTPS for Secure cookies. Production trusts only the
 direct proxy at 127.0.0.1. Run Caddy locally with the API upstream at
 127.0.0.1:3000 and its default forwarded header handling. Development ignores
-forwarded addresses.
+forwarded addresses. The routes below are internal and development paths.
+Production builds use `/impivaara/api` in place of `/api`. Caddy strips
+`/impivaara` before forwarding. See [production deployment](deploy/DOMAIN.md).
 
 - `GET /api/v1/me` returns the current user or `{"user":null}`.
 - `POST /api/v1/auth/register` and `POST /api/v1/auth/login` accept JSON
