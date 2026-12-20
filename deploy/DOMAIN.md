@@ -7,12 +7,16 @@ Pelaajien pitää ladata sivu uudelleen ja kirjautua uudestaan.
 
 ## Windows, projektin juuresta
 
+Luo projektin juureen Gitin ulkopuolinen `.env.local` ja määritä
+`VITE_PRIVACY_CONTROLLER` (rekisterinpitäjän nimi) ja `VITE_PRIVACY_CONTACT`
+(yhteyssähköposti). Molemmat julkaistaan selaimelle. Tarkista [tietosuojaohje](PRIVACY.md).
+
 ```powershell
 $env:VITE_API_ENABLED = 'true'
 $env:VITE_API_BASE = '/impivaara/api'
 npm.cmd run build
 if ($LASTEXITCODE) { throw 'Build failed' }
-tar.exe -czf "impivaara-domain.tar.gz" build server/src/app.js server/src/auth.js deploy/Caddyfile deploy/domain.sh
+tar.exe -czf "impivaara-domain.tar.gz" build server/src/app.js server/src/auth.js server/src/privacy.js deploy/Caddyfile deploy/domain.sh
 if ($LASTEXITCODE) { throw 'Archive failed' }
 scp "impivaara-domain.tar.gz" kirja@62.238.115.192:
 ssh kirja@62.238.115.192
@@ -48,6 +52,7 @@ seuraavat komennot. Julkaisun uudet staattiset tiedostot jäävät levylle.
 save=/var/backups/impivaara-domain.XXXXXXXX
 sudo cp -a "$save/Caddyfile" /etc/caddy/
 sudo cp -a "$save/app.js" "$save/auth.js" /opt/impivaara/server/src/
+if sudo test -f "$save/privacy.js"; then sudo cp -a "$save/privacy.js" /opt/impivaara/server/src/; fi
 sudo cp -a "$save/impivaara/." /var/www/impivaara/
 sudo systemctl restart impivaara
 sudo systemctl reload caddy

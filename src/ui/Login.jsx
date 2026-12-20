@@ -1,12 +1,14 @@
 import { useRef, useState } from "react";
 import { request, AccountError } from "./Account.js";
 import { Dialog } from "./Dialog.jsx";
+import { Privacy } from "./Privacy.jsx";
 /** @param {{onClose:()=>void,onUser:(name:string|null)=>void}} props */
 export function Login({ onClose, onUser }) {
   const username = useRef(/** @type {HTMLInputElement|null} */ (null));
   const password = useRef(/** @type {HTMLInputElement|null} */ (null));
   const [register, setRegister] = useState(false);
   const [pending, setPending] = useState(false);
+  const [privacy, setPrivacy] = useState(false);
   const [error, setError] = useState("");
   const title = register ? "Luo tunnus" : "Kirjaudu";
   /** @param {React.FormEvent<HTMLFormElement>} event */
@@ -54,7 +56,9 @@ export function Login({ onClose, onUser }) {
           aria-describedby="name-hint"
         />
         <div id="name-hint" hidden={!register}>
-          3–24 merkkiä. Käytä kirjaimia, numeroita, yhdysmerkkiä tai alaviivaa.
+          3–24 merkkiä. Käytä kirjaimia, numeroita, yhdysmerkkiä tai alaviivaa. Valitse
+          nimimerkki, josta sinua ei tunnista. Muut pelaajat näkevät kisatuloksesi ja
+          pelireittisi.
         </div>
         <label htmlFor="password">Salasana</label>
         <input
@@ -72,6 +76,14 @@ export function Login({ onClose, onUser }) {
         <div id="password-hint" hidden={!register}>
           15–128 merkkiä. Voit käyttää pitkää salalausetta.
         </div>
+        <button
+          type="button"
+          className="privacy-link"
+          disabled={pending}
+          onClick={() => setPrivacy(true)}
+        >
+          Tietosuoja ja evästeet
+        </button>
         <div id="auth-error" role="alert">
           {error}
         </div>
@@ -95,6 +107,7 @@ export function Login({ onClose, onUser }) {
           Peruuta
         </button>
       </div>
+      {privacy && <Privacy onClose={() => setPrivacy(false)} />}
     </Dialog>
   );
 }

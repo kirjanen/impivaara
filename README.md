@@ -45,6 +45,10 @@ distinguishes generator versions. Gameplay does not yet write to the database.
 ## Player accounts
 
 Run `npm run dev` for the game with registration and login enabled.
+Before publishing, configure the [privacy notice and retention procedures](deploy/PRIVACY.md).
+Authenticated players can download their data or erase their account via
+`POST /api/v1/account/export` and `POST /api/v1/account/delete`. Both require
+the current username and password, the session cookie and the standard POST header.
 The standalone game and default static builds support guest play without
 sending authentication requests. For a build served with a same-origin API,
 set `VITE_API_ENABLED=true` when building. Run the server with

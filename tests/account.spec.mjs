@@ -42,6 +42,10 @@ test("Player can register, reload, sign out and log in from the menu", async ({
     await account.click();
     await page.getByRole("button", { name: "Luo tunnus" }).click();
     await name.fill("Kuusi_ä7");
+    await page.locator("#auth .privacy-link").click();
+    await expect(page.locator("#privacy")).toContainText("impivaara_session");
+    await page.locator("#privacy button").click();
+    await expect(name).toHaveValue("Kuusi_ä7");
     await password.fill(phrase);
     await submit.click();
     await expect(dialog).toBeHidden();
@@ -162,6 +166,20 @@ test("Player can register, reload, sign out and log in from the menu", async ({
     await expect(page.locator("#finishers tbody")).toContainText("Kuusi_ä7");
     await expect(page.locator("#finishers")).toContainText("Reitit avautuvat");
     await expect(page.locator("#finishers tbody button")).toHaveCount(0);
+    await page.locator("#standings form button").click();
+    await page.locator("#course-picker form button").click();
+    await page.locator("#main-menu .privacy-link").click();
+    await page.getByText("Lataa omat tiedot", { exact: true }).click();
+    await page.getByLabel("Nykyinen salasana").fill(phrase);
+    const download = page.waitForEvent("download");
+    await page.getByText("Lataa JSON", { exact: true }).click();
+    expect((await download).suggestedFilename()).toBe("impivaara.json");
+    await page.getByText("Poista tunnus", { exact: true }).click();
+    await page.getByLabel("Nykyinen salasana").fill(phrase);
+    await page.getByText("Poista tunnus pysyvästi", { exact: true }).click();
+    await expect(account).toHaveText("KIRJAUDU");
+    await page.reload();
+    await expect(account).toHaveText("KIRJAUDU");
   } finally {
     await web?.close();
     await app.close();

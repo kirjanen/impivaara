@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "../src/app.js";
+import { gzipSync } from "node:zlib";
 
 const credentials = { username: "Mänty-7", password: "a long test phrase 2026" };
 function setup(t, production = false) {
@@ -18,6 +19,55 @@ function setup(t, production = false) {
   return { app, post, me };
 }
 const session = (response) => response.headers["set-cookie"].split(";")[0];
+
+test("Private export and permanent erasure are limited to the authenticated player", async (t) => {
+  const { app, post, me } = setup(t, true);
+  const first = session(await post("register"));
+  const second = session(await post("login"));
+  const other = session(await post("register", { ...credentials, username: "Other" }));
+  const db = app.db;
+  for (const id of [1, 2]) {
+    db.prepare(
+      "INSERT INTO attempts(id,user_id,course_id,mode,status,started_at,ended_at) VALUES(?,?,1,'competition','finished',1,2)",
+    ).run(id, id);
+    db.prepare(
+      "INSERT INTO results(attempt_id,elapsed_ms,distance,route) VALUES(?,1,1,?)",
+    ).run(id, gzipSync(JSON.stringify({ route: [[id, 2]], rocks: [] })));
+    db.prepare("INSERT INTO splits VALUES(?,1,1,1)").run(id);
+  }
+  const call = (action, cookie = first, payload = credentials, site = "same-origin") =>
+    app.inject({
+      method: "POST",
+      url: "/api/v1/account/" + action,
+      headers: { cookie, "x-impivaara": "1", "sec-fetch-site": site },
+      payload,
+    });
+  for (const action of ["export", "delete"]) {
+    assert.equal((await call(action, "")).statusCode, 401);
+    assert.equal(
+      (await call(action, first, { ...credentials, password: "wrong" })).statusCode,
+      401,
+    );
+    assert.equal((await call(action, other)).statusCode, 400);
+    assert.equal((await call(action, first, credentials, "cross-site")).statusCode, 403);
+  }
+  const data = await call("export");
+  assert.equal(data.headers["cache-control"], "no-store");
+  assert.doesNotMatch(data.body, /password|salt|token|Other|seed/i);
+  assert.equal(data.json().attempts.length, 1);
+  assert.deepEqual(data.json().attempts[0].route, [[1, 2]]);
+  assert.equal(data.json().attempts[0].splits.length, 1);
+  const deleted = await call("delete");
+  assert.equal(deleted.statusCode, 200);
+  assert.match(deleted.headers["set-cookie"], /Path=\/impivaara\/api;/);
+  assert.equal(await me(first), null);
+  assert.equal(await me(second), null);
+  assert.equal((await me(other)).username, "Other");
+  for (const table of ["users", "sessions", "attempts", "results", "splits"])
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM " + table).get().n, 1);
+  assert.equal(db.prepare("SELECT attempt_id FROM results").get().attempt_id, 2);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+});
 
 test("New account, session rotation, login and logout", async (t) => {
   const { app, post, me } = setup(t);

@@ -19,6 +19,7 @@ $folder = (New-Item -ItemType Directory -Path (Join-Path $Destination "$name.par
 $scriptText = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'export-recovery.sh')).Replace("`r",'')
 $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($scriptText))
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'RESTORE.md') -Destination $folder
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PRIVACY.md') -Destination $folder
 try {
     Write-Host 'Creating recovery archive. Enter the server sudo password when prompted.'
     & ssh.exe -t -p $Port $Server "echo $payload | base64 -d | sudo bash -s -- $remote"

@@ -40,6 +40,7 @@ sudo systemctl stop caddy
 sudo useradd --system --user-group --home-dir /var/lib/impivaara --shell /usr/sbin/nologin impivaara
 sudo install -d -o impivaara -g impivaara -m 700 /var/lib/impivaara
 gzip -dk recovery/impivaara.db.gz
+sqlite3 recovery/impivaara.db 'DELETE FROM sessions;'
 sqlite3 -readonly recovery/impivaara.db 'PRAGMA integrity_check; PRAGMA foreign_key_check;'
 ```
 
@@ -62,9 +63,14 @@ sudo chown root:caddy /etc/caddy/Caddyfile
 sudo chmod 640 /etc/caddy/Caddyfile
 sudo systemctl daemon-reload
 sudo caddy validate --config /etc/caddy/Caddyfile
+# Ennen palvelun avaamista tarkista alla oleva poistojen täsmäytysohje.
 sudo systemctl enable --now impivaara
 curl -fsS http://127.0.0.1:3000/api/v1/health
 ```
+
+Pidä Caddy pysäytettynä. Varmista ennen julkaisua, ettei palautus tuo takaisin
+poistettuja tilejä. Katso [poistojen täsmäytys](PRIVACY.md). Jos et voi todentaa
+tilannetta, älä avaa palautettua kantaa pelaajille.
 
 Tarkista että sekä status että database ovat ok. Jos koneen arkkitehtuuri vaihtui,
 asenna riippuvuudet uudelleen ennen käynnistystä komennolla
