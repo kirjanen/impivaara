@@ -47,6 +47,7 @@ test("Player can register, reload, sign out and log in from the menu", async ({
       .click();
     await expect(page.locator("#privacy")).toContainText("impivaara_session");
     await page.locator("#privacy").getByText("Sulje").click();
+    await expect(page.locator("#privacy")).toHaveCount(0);
     await dialog.getByText("Käyttöehdot", { exact: true }).click();
     await page.locator("#terms").getByText("Sulje").click();
     await page.getByLabel("Hyväksyn käyttöehdot").check();

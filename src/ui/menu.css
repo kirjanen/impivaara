@@ -365,9 +365,8 @@ form button {
   color: #131d20;
   justify-content: center;
 }
-#course-picker form button,
 #confirm-course form button,
-:is(#standings, #awards) form button,
+#standings form button,
 #saved-route form button {
   background: transparent;
   color: #ffb481;
@@ -639,13 +638,14 @@ thead th[aria-sort="descending"] button::after {
 #privacy h3 {
   margin: 0;
 }
-#privacy button {
+#privacy section button,
+#privacy > .privacy-link {
   height: auto;
   min-height: 44px;
   margin: 4px 0;
   letter-spacing: normal;
 }
-#privacy button:hover,
+#privacy section button:hover,
 .privacy-link:hover {
   color: #ffb481;
 }

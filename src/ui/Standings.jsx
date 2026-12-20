@@ -53,7 +53,7 @@ export function Achievements({ onClose }) {
   });
   const mine = rows.find((row) => row.id === data.playerId);
   return (
-    <Dialog id="awards" title="Saavutukset" onClose={onClose} back="SULJE">
+    <Dialog id="awards" title="Saavutukset" onClose={onClose} back="Sulje">
       <p role="status">{status}</p>
       <div id="my-awards">
         {mine &&

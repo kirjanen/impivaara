@@ -2,7 +2,7 @@ import { Dialog } from "./Dialog.jsx";
 /** @param {{onClose:()=>void}} props */
 export function Help({ onClose }) {
   return (
-    <Dialog id="instructions" title="Suunnistusohjeet" onClose={onClose} back="SULJE">
+    <Dialog id="instructions" title="Suunnistusohjeet" onClose={onClose} back="Sulje">
       <p>Ajanotto alkaa 5 sekunnin lähtölaskennan jälkeen.</p>
       <p>
         Ohjaus: <strong>W</strong> eteen, <strong>S</strong> taakse, <strong>A</strong>{" "}
