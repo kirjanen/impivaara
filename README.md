@@ -62,13 +62,22 @@ Production builds use `/impivaara/api` in place of `/api`. Caddy strips
 - `GET /api/v1/me` returns the current user or `{"user":null}`.
 - `POST /api/v1/auth/register` and `POST /api/v1/auth/login` accept JSON
   with `username` and `password`. Both start a seven-day session.
+  Registration also requires `termsVersion: "1"` and returns a one-time
+  `recoveryCode` to save separately. Login never returns the code.
+- `POST /api/v1/account/recovery-code` replaces the code after checking the
+  session, username and current password. Existing users can create their first
+  code here. `POST /api/v1/account/password` also requires `newPassword`.
+- `POST /api/v1/auth/recover` accepts `username`, `recoveryCode` and `newPassword`.
+  Changing or recovering a password ends all sessions and issues a new code.
+  Sign in again with the new password. Never log response bodies or codes.
 - `POST /api/v1/auth/logout` accepts `{}` and revokes the current session.
 - Send `X-Impivaara: 1` on these POST requests. The browser sends the
   HttpOnly session cookie automatically on same-origin API requests.
 
 Migration 002 adds users and sessions. Usernames are case-insensitive,
 3-24 letters, numbers, underscores or hyphens. Use passwords of 15-128
-characters. No email address or password recovery is configured.
+characters. Migration 007 adds the recovery code digest and terms acceptance
+metadata. No player email address is collected.
 
 ## Competition courses
 

@@ -16,7 +16,7 @@ $env:VITE_API_ENABLED = 'true'
 $env:VITE_API_BASE = '/impivaara/api'
 npm.cmd run build
 if ($LASTEXITCODE) { throw 'Build failed' }
-tar.exe -czf "impivaara-domain.tar.gz" build server/src/app.js server/src/auth.js server/src/privacy.js deploy/Caddyfile deploy/domain.sh
+tar.exe -czf "impivaara-domain.tar.gz" build server/src/app.js server/src/auth.js server/src/privacy.js server/migrations/007_recovery.sql deploy/Caddyfile deploy/domain.sh
 if ($LASTEXITCODE) { throw 'Archive failed' }
 scp "impivaara-domain.tar.gz" kirja@62.238.115.192:
 ssh kirja@62.238.115.192
@@ -34,7 +34,12 @@ tar -xzf ~/impivaara-domain.tar.gz -C "$stage" && bash "$stage/deploy/domain.sh"
 ```
 
 Skripti varmistaa nykyiset tiedostot ja yrittää palauttaa ne asennusvirheessä.
-Se ei muokkaa tietokantaa. Tarkista selaimessa kirjautuminen ja rata.
+Skripti päivittää päivän tietokantavarmistuksen ennen asennusta. Käynnistyksessä
+migraatio 007 lisää käyttäjätauluun palautuskoodin tiivisteen ja käyttöehtojen
+hyväksyntätiedot. Vanhoilla tileillä kentät jäävät aluksi tyhjiksi. Säilytä
+migraatiotiedosto myös ohjelmakoodin palautuksessa. Vanhalla sovelluksella
+luodut tilit eivät saa palautuskoodia ennen uuden version käyttöönottoa.
+Tarkista selaimessa kirjautuminen, koodin luonti ja rata.
 Tarkista myös pääosoitteet (404) ja varmista, ettei IP enää avaa peliä.
 
 ```bash

@@ -6,6 +6,10 @@ src=/opt/impivaara/server/src
 conf=/etc/caddy/Caddyfile
 test -s build/index.html
 test -s server/src/privacy.js
+migration=server/migrations/007_recovery.sql
+test -s "$migration"
+installed=/opt/impivaara/$migration
+if [[ -f $installed ]]; then cmp "$migration" "$installed"; fi
 if grep -Fq 'Luonnos – ylläpitäjän tiedot puuttuvat.' build/assets/*.js; then
     echo "Missing public privacy contact. See deploy/DOMAIN.md." >&2
     exit 1
@@ -16,6 +20,7 @@ sudo caddy validate --config deploy/Caddyfile --adapter caddyfile
 sudo diff -u "$conf" deploy/Caddyfile || test "$?" = 1
 read -rp 'Replace current Caddyfile and deploy Impivaara? Type yes: ' answer
 [[ $answer == yes ]]
+sudo /usr/local/sbin/impivaara-db backup
 save=$(sudo mktemp -d /var/backups/impivaara-domain.XXXXXXXX)
 echo "Rollback directory: $save"
 sudo cp -a "$conf" "$src/app.js" "$src/auth.js" "$site" "$save/"
@@ -31,6 +36,9 @@ rollback() {
     sudo systemctl reload caddy
 }
 trap rollback ERR
+# Additive migration. Keep the migration file on rollback so the previous
+# application can still verify the database migration history.
+sudo install -m 644 "$migration" "$installed"
 sudo install -m 644 server/src/app.js server/src/auth.js server/src/privacy.js "$src/"
 sudo cp -R build/. "$site/"
 sudo install -m 644 deploy/Caddyfile "$conf"

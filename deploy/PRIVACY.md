@@ -24,6 +24,27 @@
   ajan tasalla. Säilytä erilliset kopiot salatulla levyllä. Tietokannan pakkaus
   ei salaa sitä. Testaa palautus eristetyssä ympäristössä.
 
+## Käyttöehdot 1 ja seloste 2 (20.12.2026)
+
+Kirjaa toteutunut julkaisupäivä käyttöönoton yhteydessä. Ehdot koskevat uutta
+rekisteröitymistä. Aiemmille tileille ei merkitä hyväksyntää takautuvasti.
+Tiedota vanhoja pelaajia ja sovi tarvittaessa uusista ehdoista erikseen.
+Ehtojen hyväksyntä ei ole yleinen suostumus henkilötietojen käsittelyyn.
+
+Tarkista kuukausittain seuraavat asiat ja kirjaa päätökset ilman tarpeettomia
+henkilötietoja. Tarkistuspisteet eivät käynnistä automaattista poistoa.
+
+- Arvioi 24 kuukautta käyttämättöminä olleiden tilien ja tulosten säilytystarve.
+  Pelkkä tilin luontiaika tai kilpailujen puute ei osoita viimeistä kirjautumista.
+  Sovellus ei tallenna kattavaa kirjautumishistoriaa. Älä poista tilejä tällä perusteella.
+- Tarkista yli 30 päivää vanhat Windows-kopiot, palautusta edeltävät turvakopiot
+  sekä tekniset lokit. Poista tarpeettomat kopiot turvallisesti. Varmista ensin,
+  että käytettävissä on riittävä tuore ja toimivaksi todettu palautuskopio.
+- Poista päättyneiden tukiasioiden tarpeettomat viestit myös lähetetyistä ja
+  roskakorista. Tarkista palveluntarjoajien todelliset säilytysajat.
+- Palautuskoodi on salaisuus. Älä pyydä koodia tai salasanaa sähköpostissa.
+  Käyttäjän tietovientiin ei sisälly tiivisteitä.
+
 ## Pelaajan pyyntö
 
 Kirjaa pyyntö ja määräaika. Varmista henkilöllisyys suhteellisesti, ensisijaisesti
@@ -47,7 +68,12 @@ Pidä ne erillään normaalista käytöstä. Älä avaa vanhaa kopiota verkkoon 
    uuteen tiliin. Käytä vahvistettuihin poistoihin palvelimen
    `server/src/privacy.js`-moduulin `erasePlayer(db, id)`-toimintoa offline-kopiossa.
    Tyhjennä istunnot ja tarkista eheys sekä poistot ennen käyttöönottoa.
-3. Jos uusinta tilannetta ei ole saatavilla, poistojen tunnistamista ei voi taata.
+3. Varmuuskopiossa voi olla vanha salasana tai jo käytetty palautuskoodi.
+   Tarkista muuttuneet tunnistetiedot ennen liikenteen avaamista. Mitätöi palautetun
+   version 7 tai uudemman kannan koodit komennolla
+   `UPDATE users SET recovery_hash=NULL;` eristetyssä kannassa, jos niitä ei voida
+   todentaa ajantasaisiksi. Ohjeista luomaan uudet koodit kirjautumisen jälkeen.
+4. Jos uusinta tilannetta ei ole saatavilla, poistojen tunnistamista ei voi taata.
    Pidä palautus suljettuna, kunnes tilanne on selvitetty. Hävitä väliaikaiset kopiot.
 
 ## Tietoturvaloukkaus
