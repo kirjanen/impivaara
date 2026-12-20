@@ -65,7 +65,13 @@ export function Privacy({ onClose, user, onDeleted, onSignedOut }) {
     );
   if (action === "terms") return <Terms onClose={() => setAction("")} />;
   return (
-    <Dialog id="privacy" title="Tietosuoja ja evästeet" onClose={onClose} locked={busy}>
+    <Dialog
+      id="privacy"
+      title="Tietosuoja ja evästeet"
+      onClose={onClose}
+      locked={busy}
+      back="Sulje"
+    >
       {user && (
         <section>
           <h3>Omat tiedot · {user}</h3>
@@ -221,9 +227,6 @@ export function Privacy({ onClose, user, onDeleted, onSignedOut }) {
             : "Luonnos – ylläpitäjän tiedot puuttuvat."}
         </p>
       </details>
-      <button disabled={busy} onClick={onClose}>
-        Sulje
-      </button>
     </Dialog>
   );
 }

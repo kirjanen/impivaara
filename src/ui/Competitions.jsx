@@ -44,7 +44,7 @@ export function Competitions({ launch, onClose }) {
   }, [confirm, selected]);
   return (
     <>
-      <Dialog id="course-picker" title="Päiväkisat" back="SULJE" onClose={onClose}>
+      <Dialog id="course-picker" title="Päiväkisat" back="Sulje" onClose={onClose}>
         <p id="course-info" role="status">
           {status}
         </p>

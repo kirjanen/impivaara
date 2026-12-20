@@ -25,7 +25,7 @@ export function Dialog({ id, title, onClose, children, back, locked = false, lab
       {children}
       {back && (
         <form method="dialog">
-          <button>{back}</button>
+          <button disabled={locked}>{back}</button>
         </form>
       )}
     </dialog>
