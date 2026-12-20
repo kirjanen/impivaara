@@ -37,10 +37,6 @@ export function Terms({ onClose }) {
         muutoksista ilmoitetaan pelissä mahdollisuuksien mukaan etukäteen. Ehdot eivät
         rajoita lain turvaamia oikeuksiasi.
       </p>
-      <p>
-        Ylläpitäjä: {import.meta.env.VITE_PRIVACY_CONTROLLER} ·{" "}
-        {import.meta.env.VITE_PRIVACY_CONTACT}
-      </p>
     </Dialog>
   );
 }
