@@ -1,5 +1,14 @@
 # Impivaaran paikalliset SQLite-varmuuskopiot
 
+## Palautuspaketti Windowsiin
+
+Aja projektin juuressa PowerShellissä `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy\Backup-Impivaara.ps1`.
+Tarvitset Windowsin OpenSSH-asiakkaan, tar.exe:n ja palvelimen sudo-oikeuden.
+Oletuskohde on `$HOME\Impivaara-backups`. Voit antaa esimerkiksi `-Destination D:\Varmuuskopiot`,
+`-Server kirja@palvelin` ja `-Port 22`. Käytä salattua levyä. Paketti sisältää arkaluonteisia tietoja.
+Vain kansiot ilman .partial-päätettä ovat tarkistettuja. Vanhoja kopioita ei poisteta.
+Katso [palautusohje](RESTORE.md).
+
 Ubuntu, Node 26 polussa /usr/local/bin/node, systemd ja flock. Asenna palvelimella projektin juuresta komennolla `sudo sh deploy/install.sh`. Asennus ottaa heti ensimmäisen kopion. Se ei käynnistä pelipalvelua uudelleen. Tarkista ajastus ja loki.
 
 ```sh
