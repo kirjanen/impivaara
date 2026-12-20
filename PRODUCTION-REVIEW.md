@@ -1,51 +1,76 @@
-# Impivaaran tuotantovalmius 19.12.2026
+# Impivaaran tuotantovalmius 20.12.2026
 
-Tarkistettu versio on `UI-1` / `7505a45`. Kohteena on yksi Hetznerin Linux-palvelin, samalla koneella toimiva Caddy, yksi Fastify-prosessi ja paikallinen SQLite. Arvio koskee pientä, alle kymmenen samanaikaisen pelaajan käyttöä.
+Paikallinen tarkistus perustuu masterin versioon `2d1effd` ja haaran
+`codex/security-review` muutoksiin. Kohde on yhden palvelimen asennus, jossa
+Caddy välittää pyynnöt paikalliselle Fastify-prosessille ja tiedot ovat SQLitessa.
+Palvelimen todellisia asetuksia tai kuormankestoa ei tarkistettu tässä työssä.
 
-**Päätös.** Valmistelua voi jatkaa. Välityspalvelimen luottamusasetus korjattiin tarkistuksen jälkeen. Ennen julkaisua todennetaan alla olevat julkaisuvaatimukset. Vaiheessa 1 ei muutettu palvelun toimintaa tai tuotantoasetuksia.
+## Korjaukset ja niiden vaikutus
 
-## Ennen julkaisua
+- **Tietokanta.** Tuotanto tarvitsee absoluuttisen polun olemassa olevaan,
+  alustettuun kantaan. Puuttuva tai tyhjä kanta keskeyttää käynnistyksen.
+  Kehitysympäristö ja erillinen alustustoiminto toimivat kuten ennenkin.
+  Julkaisuskripti tarkistaa, että palveluyksikön kanta vastaa varmistettavaa polkua.
+- **Palautus.** Päivitetty työkalu poistaa palautettavasta kannasta istunnot ja
+  kertakäyttöisten koodien tiivisteet. Palautuksen jälkeen pelaajat luovat uudet
+  koodit. Vanhat salasanat ja jo poistetut tilit on edelleen täsmäytettävä
+  erikseen ennen liikenteen avaamista. Katso [ylläpito-ohje](deploy/PRIVACY.md).
+- **API.** Vastausten välimuisti on estetty. Virhevastaukset eivät sisällä
+  sisäisiä poikkeusviestejä. Pyyntörungon oletusraja on 4 KiB, suorituksen
+  lähetyksellä on erillinen 3 000 000 tavun raja. Vastaanoton aikaraja on
+  30 sekuntia. Se ei rajoita palvelimen laskenta-aikaa.
+- **Selainsuojaus.** [Caddyfile](deploy/Caddyfile) rajaa skriptit omaan
+  alkuperään, estää kehystämisen ja rajoittaa selaimen laiteoikeuksia.
+  Tyyleissä sallitaan edelleen sivun sisäiset määritykset. HSTS on voimassa
+  vuoden vain pelin verkkotunnuksella. Muut mikrowatti.fi-palvelut säilyvät
+  erillisinä. Katso [OWASP:n otsakeohje](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html).
+- **Kehitys ja julkaisu.** Viten estolistalla ovat myös ylläpitohakemisto ja
+  varmistuspaketit. Pidä salaiset tiedostot silti poissa public- ja build-kansioista.
+  GitHub Pagesin checkout ei säilytä Git-tunnistetta seuraaville vaiheille.
+  Pages julkaisee edelleen staattisen vierasversion. Hetzner päivitetään erikseen.
 
-| Tärkeys | Havainto                                                                                                                                                                     | Toimenpide ja hyväksymisehto                                                                                                                                                                                                                                                                       |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1       | Korjattu sovelluksessa. Tuotantotilassa Fastify luottaa vain suoraan paikalliseen välityspalvelimeen osoitteessa `127.0.0.1`.                                                | Kirjautumisen ja rekisteröitymisen IP-kohtaiset rajat on testattu Fastifyssa. Varmista vielä toiminta oikean Caddyn kautta käyttöönotossa.                                                                                                                                                         |
-| 1       | `server/src/start.js` kuuntelee vain osoitteessa `127.0.0.1:3000`. Tuotanto tarvitsee erillisen HTTPS-palvelimen.                                                            | Säilytä paikallinen sidonta. Julkaise vain `build/` ja välitä saman verkkotunnuksen `/api/*` polkuineen taustapalvelimelle. Ohjaa HTTP HTTPS:ään. Varmista julkisen verkon porttirajaukset ja varmenteen uusinta.                                                                                  |
-| 1       | `src/ui/App.jsx` tarvitsee rakennushetkellä `VITE_API_ENABLED=true`. `server/src/app.js` ottaa Secure-evästeen käyttöön ympäristössä `NODE_ENV=production`.                  | Rakenna käyttöliittymä API käytössä. Aseta tuotantotila palveluprosessille. Testaa HTTPS:n kautta kirjautuminen, sivun päivitys, kisan tallennus, reitti ja uloskirjautuminen. Pidä salaisuudet pois Vite-asetuksista.                                                                             |
-| 1       | `server/src/database.js` käyttää oletuksena projektin sisäistä tiedostoa ja luo puuttuvan tietokannan automaattisesti. Väärä polku voi näyttää toimivalta tyhjältä kannalta. | Aseta `IMPIVAARA_DB=/var/lib/impivaara/impivaara.db`. Käytä erillistä palvelutunnusta, rajaa tietohakemiston oikeudet ja tarkista olemassa oleva kanta ennen päivitystä. Päätä erikseen siirrettävät tiedot. Kehityskannassa on testikäyttäjiä.                                                    |
-| 1       | Käyttöönotossa ei vielä ole automaattista varmuuskopiointia eikä testattua palautusta palvelimen menetyksen varalta.                                                         | Ota SQLite-yhteensopiva kopio päivittäin ja ennen migraatioita. Säilytä suojattu kopio palvelimen ulkopuolella. Palauta erilliseen tiedostoon, tarkista eheys, viiteavaimet, käyttäjät, tulokset ja sovelluksen käynnistyminen. Huomioi kopioiden istuntotiedot ja vanhojen reittien säilytysaika. |
-| 2       | `.github/workflows/deploy.yml` julkaisee master-haaran staattisena GitHub Pagesiin Node 24:llä. Se ei julkaise API:a eikä suorita sovellustestejä.                           | Päätä säilyykö Pages harjoitusversiona. Käytä Hetznerissä projektin Node 26 -ympäristöä, lukitustiedostoa ja testattua versiota. Säilytä edellinen julkaisu ja varmista yhteensopivuus kannan kanssa ennen palautusta.                                                                             |
-| 2       | Palvelin tuo moduuleita myös juuren `src/`-hakemistosta, esimerkiksi `server/src/results.js` tarvitsee maaston ja radan luonnin.                                             | Paketoi myös palvelimen tarvitsemat yhteiset lähdetiedostot ja migraatiot. Pidä ne erillään julkisesta hakemistosta. Testaa käynnistys puhtaassa Linux-asennuksessa ja uudelleenkäynnistyksen jälkeen.                                                                                             |
+## Tarkistetut sovellustoiminnot
 
-IP-rajoituksen arvio perustuu [Fastifyn trustProxy-asetukseen](https://fastify.dev/docs/latest/Reference/Server/#trustproxy), [Fastifyn rajoituslisäosan oletusavaimeen](https://github.com/fastify/fastify-rate-limit) ja [Caddyn välittämiin otsakkeisiin](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy). Varmuuskopiointiin sopii [SQLiten varmuuskopiointirajapinta](https://sqlite.org/backup.html).
+Salasanoille käytetään Argon2id-tiivistystä ja satunnaista suolaa. Istuntojen
+ja palautuskoodien tunnisteista säilytetään tiivisteet. Salasanan vaihtaminen
+ja palauttaminen sulkevat istunnot. Eväste on tuotannossa Secure, HttpOnly ja
+SameSite=Strict, polku on `/impivaara/api`. Kirjautumiseen, palautukseen ja
+tilitoimintoihin sovelletaan pyyntörajoja. Fastify luottaa tuotannossa suoraan
+paikalliseen välityspalvelimeen. POST-pyynnöillä on oma otsaketarkistus.
 
-## Käytössä olevat suojaukset
+Tilin vienti ja poisto vaativat nykyisen salasanan. Kilpailun tiedot sidotaan
+kirjautuneeseen käyttäjään. Tarkistetuissa kyselyissä pelaajan tiedot annetaan
+SQL-parametreina. Käyttöliittymä näyttää nimimerkit tekstinä. Suorituksista
+tarkistetaan reittiä, rastijärjestystä ja väliaikoja. Aika on edelleen selaimen
+ilmoittama ja yritysraja on tilikohtainen. Tämä on huomioitava kilpailun säännöissä.
 
-- Salasanoille käytetään Argon2id-tiivistystä, käyttäjäkohtaista satunnaissuolaa ja asetuksia 19 MiB, 2 kierrosta ja rinnakkaisuus 1. Nämä vastaavat [OWASP:n vähimmäissuositusta](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
-- Istuntotunnisteet ovat satunnaisia, ja kantaan tallennetaan tiiviste. Istunto vanhenee seitsemässä vuorokaudessa. Evästeessä on HttpOnly, SameSite=Strict, rajaus /api-polkuun ja tuotantotilassa Secure.
-- API tarkistaa kirjautumisen kilpailutoiminnoissa, rajaa POST-pyyntöjä ja käyttää no-store-vastausotsaketta. Käyttäjäarvot välitetään tarkastetuissa SQL-kyselyissä sidottuina parametreina.
-- SQLite käyttää viiteavaimia ja transaktioita. Migraatioiden tarkistussummat tarkistetaan avattaessa. Health-tarkistus lukee tietokantaa. Palvelin käsittelee SIGTERM- ja SIGINT-signaalit.
+## Ennen tuotantojulkaisua
 
-## Ennen laajempaa käyttäjäkuntaa
+1. Tee tuore tarkistettu varmistus. Harjoittele palautus erillisessä ympäristössä.
+   Tarkista käyttöoikeudet ja tietojen säilytys [tietosuojaohjeen](deploy/PRIVACY.md) mukaan.
+2. Luo uusi julkaisupaketti [julkaisuohjeella](deploy/DOMAIN.md). Varmista,
+   että mukana ovat migraatio 007 ja päivitetty palautustyökalu. Tarkista
+   palvelimella Node- ja riippuvuusversiot sekä palvelun käyttäjä ja tiedostopolut.
+3. Tarkista Caddyn validointi ja asetusten erot ennen hyväksyntää. Varmista
+   HTTPS, uudet vastausotsakkeet, evästeasetukset, vanhan API-polun 404 ja
+   `https://impivaara.mikrowatti.fi/impivaara/api/v1/health` (skeema 7).
+   Tarkista, että Fastify kuuntelee vain osoitteessa 127.0.0.1:3000.
+4. Varmista palvelimella varmistusajastin, lokien säilytys, levytila ja
+   valvonta. Älä tallenna lokeihin salasanoja, palautuskoodeja tai evästeitä.
+5. Mittaa ennen laajempaa avaamista samanaikaisten maaliintulojen ja
+   tietovientien kuormitus. Maaston laskenta, pakkaus ja SQLite-työ ovat
+   osittain synkronisia. Kuormitustestaus on erillinen vaihe.
 
-- **Kilpailun säännöt.** Yksi yritys koskee käyttäjätiliä. Rekisteröityminen on avoin. Avoimen kisan reitit avautuvat pelaajalle vasta oman maaliintulon tai keskeytyksen jälkeen. Suljetun kisan reitit näkyvät kirjautuneille kisalistan voimassaolon ajan. Palvelin tarkistaa reitin, rastijärjestyksen ja väliaikojen johdonmukaisuutta, mutta ajanotto perustuu selaimeen. Sopikaa ennen kilpailullista julkaisua, riittääkö tämä.
-- **Tietojen elinkaari.** Kerro pelaajalle nimimerkin, tulosten ja reitin näkyvyys jo rekisteröityessä. Päätä tilin poistosta, unohtuneen salasanan käsittelystä, lokien säilytyksestä ja varmuuskopioiden kierrosta. Vanhat reitit poistuvat aktiivikannasta kisalistan vaihtuessa. Tulokset ja rastivälit säilyvät.
-- **Käyttövarmuus.** Valvo HTTPS:n kautta polkua `/api/v1/health`, levytilaa, virheitä, varmuuskopioiden ikää ja palvelun uudelleenkäynnistyksiä. Älä tallenna lokeihin salasanoja tai istuntotunnisteita. Testaa usean samanaikaisen maaliintulon viive, koska maaston laskenta, pakkaus ja tietokantatyö ovat synkronisia.
-- **Dokumentaatio.** README:n väite, ettei peli vielä kirjoita kantaan, on vanhentunut. Päivitä se käyttöönotto-ohjeiden yhteydessä.
+## Paikallinen todennus
 
-## Tarkistusten tulokset
+Windows, Node.js 26.15.0. Palvelin- ja palautustestit käyttävät testikantoja.
+Selaimen tuotantotesti lukee CSP:n Caddyfilestä ja käyttää Viten esikatselua.
+Caddy ei ollut asennettuna paikallisesti. Palvelimen tarkistus kuuluu käyttöönottoon.
 
-Paikallinen Windows-ympäristö, Node.js 26.15.0 ja npm 11.21.3. Testeissä käytettiin erillisiä kantoja.
-
-| Tarkistus                             | Tulos                                                                                                                                                                                                 |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run lint` ja `npm run typecheck` | Läpäisty                                                                                                                                                                                              |
-| `npm test`                            | 33/33 läpäisty                                                                                                                                                                                        |
-| `npm run test:server`                 | 11/11 läpäisty                                                                                                                                                                                        |
-| `npm audit --omit=dev` ja `npm audit` | Molemmissa 0 ilmoitettua tunnettua haavoittuvuutta tarkistushetkellä                                                                                                                                  |
-| Puhdas Git-kopio                      | `git archive` versiosta `7505a45`, `npm ci` (305 pakettia), API-build ja paikallinen selainkoe onnistuivat. Tarkistetuissa 190 paikallisessa moduuliviittauksessa kirjainkoko vastasi tiedostopolkua. | \n  | Tuotantobuild API käytössä | Onnistui. 171 tiedostoa, 6 583 561 tavua. Vite huomautti suurista JavaScript-osista. |
-| Julkaisuhakemisto                     | Tiedostonimitarkistuksessa ei tietokantoja, SQL-tiedostoja, .env-tiedostoja, PEM- tai avaintiedostoja eikä lähdekarttoja.                                                                             |
-| Tuotantobuildin paikallinen selainkoe | Edge, paikallinen HTTP-esikatselu ja API-välitys. /api/v1/me palautti 200 ja kirjautumisikkuna avautui.                                                                                               |
-| Tuotantotilan Fastify-testi           | Terveystarkistus onnistui, skeemaversio 6. Rekisteröinnin Set-Cookie sisälsi Secure-, HttpOnly-, SameSite=Strict- ja Path=/api-määritykset.                                                           |
-| Varmuuskopiointikoe                   | Yhden testikäyttäjän SQLite-kopio avattiin erikseen. Käyttäjämäärä, integrity_check ja foreign_key_check tarkistettiin.                                                                               |
-
-Tarkistus ei kata Hetznerin palvelinta, Linuxin käyttöoikeuksia, todellista TLS-yhteyttä, kuormitustestiä tai tuotantokannan palautusta. Riippuvuustarkistus kertoo vain npm:n tuntemista ilmoituksista.
+- `node --test server/tests/*.test.js deploy/backup.test.mjs` läpäisi 21 testiä.
+- `npm run lint` ja `npm run typecheck` läpäistiin.
+- `npm audit` ilmoitti 0 tunnettua haavoittuvuutta tarkistushetkellä.
+- `bash -n` hyväksyi asennus- ja vientiskriptit.
+- `npm test -- --workers=1` läpäisi kaikki 34 testiä. Kahden työntekijän
+  rinnakkaisajossa lähtölaskennan havainto aikakatkaistiin kerran (33/34).
+  Peli oli kuvakaappauksessa käynnissä. Testin aikarajaa ei muutettu.

@@ -102,10 +102,16 @@ export async function run({ file, dir, service, now = new Date() }, action, name
       console.log("Restore check OK", name);
       return;
     }
-    // Do not reactivate old login sessions from the snapshot.
+    // Never reactivate sessions or previously consumed recovery codes.
     const db = new DatabaseSync(staged);
     try {
       db.exec("DELETE FROM sessions");
+      if (
+        db
+          .prepare("SELECT 1 FROM pragma_table_info('users') WHERE name='recovery_hash'")
+          .get()
+      )
+        db.exec("UPDATE users SET recovery_hash=NULL WHERE recovery_hash IS NOT NULL");
     } finally {
       db.close();
     }

@@ -69,10 +69,11 @@ Pidä ne erillään normaalista käytöstä. Älä avaa vanhaa kopiota verkkoon 
    `server/src/privacy.js`-moduulin `erasePlayer(db, id)`-toimintoa offline-kopiossa.
    Tyhjennä istunnot ja tarkista eheys sekä poistot ennen käyttöönottoa.
 3. Varmuuskopiossa voi olla vanha salasana tai jo käytetty palautuskoodi.
-   Tarkista muuttuneet tunnistetiedot ennen liikenteen avaamista. Mitätöi palautetun
+   Tarkista muuttuneet tunnistetiedot ennen liikenteen avaamista. Uusi
+   palautustyökalu tyhjentää palautuskoodit automaattisesti. Mitätöi myös käsin palautetun
    version 7 tai uudemman kannan koodit komennolla
-   `UPDATE users SET recovery_hash=NULL;` eristetyssä kannassa, jos niitä ei voida
-   todentaa ajantasaisiksi. Ohjeista luomaan uudet koodit kirjautumisen jälkeen.
+   `UPDATE users SET recovery_hash=NULL;` eristetyssä kannassa.
+   Ohjeista luomaan uudet koodit kirjautumisen jälkeen.
 4. Jos uusinta tilannetta ei ole saatavilla, poistojen tunnistamista ei voi taata.
    Pidä palautus suljettuna, kunnes tilanne on selvitetty. Hävitä väliaikaiset kopiot.
 

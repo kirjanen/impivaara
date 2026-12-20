@@ -11,6 +11,9 @@ test("daily snapshots, retention, damaged input, rollback and restore", async (t
   const file = join(dir, "test.db");
   const db = openDatabase(file);
   db.exec("CREATE TABLE sample(value INTEGER); INSERT INTO sample VALUES(42)");
+  db.exec(`INSERT INTO users(username, username_key, password_hash, salt, recovery_hash)
+    VALUES('Test','test',X'12',X'34','old-digest');
+    INSERT INTO sessions VALUES('session-digest',1,9999999999999)`);
   const calls = [];
   let fail = true;
   const opts = {
@@ -62,5 +65,15 @@ test("daily snapshots, retention, damaged input, rollback and restore", async (t
   opts.now = new Date("2026-12-20T01:00:00Z");
   await run(opts, "restore", name);
   assert.equal(read(), 42);
+  const restored = openDatabase(file);
+  try {
+    assert.equal(restored.prepare("SELECT count(*) n FROM sessions").get().n, 0);
+    assert.equal(
+      restored.prepare("SELECT recovery_hash FROM users").get().recovery_hash,
+      null,
+    );
+  } finally {
+    restored.close();
+  }
   assert.equal(fs.readdirSync(dir).filter((n) => n.startsWith("before-")).length, 2);
 });

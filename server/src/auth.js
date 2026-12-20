@@ -65,7 +65,6 @@ export async function auth(app, { secureCookies, cookiePath }) {
   timer.unref();
   app.addHook("onClose", async () => clearInterval(timer));
   app.addHook("onRequest", async (request, reply) => {
-    reply.header("Cache-Control", "no-store");
     if (
       request.method === "POST" &&
       (request.headers["x-impivaara"] !== "1" ||
