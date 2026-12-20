@@ -5,6 +5,11 @@ site=/var/www/impivaara
 src=/opt/impivaara/server/src
 conf=/etc/caddy/Caddyfile
 test -s build/index.html
+test -s server/src/privacy.js
+if grep -Fq 'Luonnos – ylläpitäjän tiedot puuttuvat.' build/assets/*.js; then
+    echo "Missing public privacy contact. See deploy/DOMAIN.md." >&2
+    exit 1
+fi
 test -s "$site/index.html"
 systemctl show impivaara -p Environment --value | grep -qw NODE_ENV=production
 sudo caddy validate --config deploy/Caddyfile --adapter caddyfile
@@ -14,17 +19,19 @@ read -rp 'Replace current Caddyfile and deploy Impivaara? Type yes: ' answer
 save=$(sudo mktemp -d /var/backups/impivaara-domain.XXXXXXXX)
 echo "Rollback directory: $save"
 sudo cp -a "$conf" "$src/app.js" "$src/auth.js" "$site" "$save/"
+if [[ -f $src/privacy.js ]]; then sudo cp -a "$src/privacy.js" "$save/"; fi
 rollback() {
     trap - ERR
     echo "Restoring from $save" >&2
     sudo cp -a "$save/Caddyfile" "$conf"
     sudo cp -a "$save/app.js" "$save/auth.js" "$src/"
+    if sudo test -f "$save/privacy.js"; then sudo cp -a "$save/privacy.js" "$src/"; fi
     sudo cp -a "$save/impivaara/." "$site/"
     sudo systemctl restart impivaara
     sudo systemctl reload caddy
 }
 trap rollback ERR
-sudo install -m 644 server/src/app.js server/src/auth.js "$src/"
+sudo install -m 644 server/src/app.js server/src/auth.js server/src/privacy.js "$src/"
 sudo cp -R build/. "$site/"
 sudo install -m 644 deploy/Caddyfile "$conf"
 sudo systemctl restart impivaara

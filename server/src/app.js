@@ -11,6 +11,7 @@ export function createApp({
   // Caddy connects directly to the IPv4 loopback listener in production.
   const app = Fastify({
     logger,
+    logController: new Fastify.LogController({ disableRequestLogging: true }),
     trustProxy: production
       ? (address, hop) => hop === 0 && address === "127.0.0.1"
       : false,

@@ -3,6 +3,7 @@ import MainMenu from "./MainMenu.jsx";
 import { request } from "./Account.js";
 import { Help } from "./Help.jsx";
 import { Login } from "./Login.jsx";
+import { Privacy } from "./Privacy.jsx";
 import { drawLandscape } from "./landscape.js";
 import { Competitions } from "./Competitions.jsx";
 import { Achievements } from "./Standings.jsx";
@@ -79,7 +80,25 @@ export default function App({ launch, busy, status }) {
           onAwards={() => setPanel("awards")}
           onAccount={account}
         />
+        <button
+          className="privacy-link"
+          disabled={busy}
+          onClick={() => setPanel("privacy")}
+        >
+          {user ? "Omat tiedot ja tietosuoja" : "Tietosuoja ja evästeet"}
+        </button>
       </section>
+      {panel === "privacy" && (
+        <Privacy
+          user={user}
+          onClose={close}
+          onDeleted={() => {
+            setUser(null);
+            setMessage("Tunnus ja pelitiedot poistettu.");
+            close();
+          }}
+        />
+      )}
       {panel === "help" && <Help onClose={close} />}
       {panel === "auth" && <Login onClose={close} onUser={setUser} />}
       {panel === "courses" && (

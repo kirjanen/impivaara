@@ -3,6 +3,7 @@ import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
 import { argon2, randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { exportPlayer, erasePlayer } from "./privacy.js";
 
 const derive = promisify(argon2);
 const lifetime = 7 * 24 * 3600;
@@ -45,6 +46,17 @@ export async function auth(app, { secureCookies, cookiePath }) {
     "INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)",
   );
   const current = (request) => digest(request.cookies[cookieName] ?? "");
+  const purge = db.prepare("DELETE FROM sessions WHERE expires_at<=?");
+  purge.run(Date.now());
+  const timer = setInterval(() => {
+    try {
+      purge.run(Date.now());
+    } catch {
+      app.log.error("Session cleanup failed");
+    }
+  }, 3600000);
+  timer.unref();
+  app.addHook("onClose", async () => clearInterval(timer));
   app.addHook("onRequest", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     if (
@@ -60,6 +72,40 @@ export async function auth(app, { secureCookies, cookiePath }) {
   const getUser = (request) => lookup.get(current(request), Date.now()) ?? null;
   app.register(courses, { getUser });
   app.get("/me", async (request) => ({ user: getUser(request) }));
+
+  const credentials = db.prepare("SELECT salt,password_hash FROM users WHERE id=?");
+  for (const action of ["export", "delete"]) {
+    app.post(
+      "/account/" + action,
+      {
+        bodyLimit: 4096,
+        config: { rateLimit: { max: 5, timeWindow: 60000 } },
+      },
+      async (request, reply) => {
+        const user = getUser(request);
+        if (!user) return reply.code(401).send({ error: "sign_in_required" });
+        const { password, username } = request.body ?? {};
+        if (
+          username !== user.username ||
+          typeof password !== "string" ||
+          !password ||
+          password.length > 128
+        )
+          return reply.code(400).send({ error: "invalid_input" });
+        const { salt, password_hash } = credentials.get(user.id);
+        const hash = await hashPassword(password, salt);
+        if (!timingSafeEqual(hash, password_hash) || getUser(request)?.id !== user.id)
+          return reply.code(401).send({ error: "invalid_credentials" });
+        if (action === "export") {
+          reply.header("Content-Disposition", 'attachment; filename="impivaara.json"');
+          return exportPlayer(db, user.id);
+        }
+        erasePlayer(db, user.id);
+        reply.clearCookie(cookieName, options);
+        return { user: null };
+      },
+    );
+  }
 
   app.post("/auth/logout", async (request, reply) => {
     remove.run(current(request), Date.now());
@@ -100,6 +146,16 @@ export async function auth(app, { secureCookies, cookiePath }) {
         db.exec("BEGIN IMMEDIATE");
         let user;
         try {
+          // A deletion may have completed while Argon2 was running.
+          if (
+            !register &&
+            !Buffer.from(credentials.get(account.id)?.password_hash ?? []).equals(
+              account.password_hash,
+            )
+          ) {
+            db.exec("ROLLBACK");
+            return reply.code(401).send({ error: "invalid_credentials" });
+          }
           user = register ? insert.get(username, key, hash, salt) : account;
           if (!user) {
             db.exec("ROLLBACK");
