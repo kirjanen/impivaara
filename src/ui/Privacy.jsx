@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Dialog } from "./Dialog.jsx";
+import { Password } from "./Password.jsx";
+import { Terms } from "./Terms.jsx";
 import { apiV1 } from "./api.js";
 
 const controller = import.meta.env.VITE_PRIVACY_CONTROLLER;
 const contact = import.meta.env.VITE_PRIVACY_CONTACT;
 
-/** @param {{onClose:()=>void,user?:string|null,onDeleted?:()=>void}} props */
-export function Privacy({ onClose, user, onDeleted }) {
+/** @param {{onClose:()=>void,user?:string|null,onDeleted?:()=>void,onSignedOut?:()=>void}} props */
+export function Privacy({ onClose, user, onDeleted, onSignedOut }) {
   const [action, setAction] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -52,6 +54,16 @@ export function Privacy({ onClose, user, onDeleted }) {
       setBusy(false);
     }
   }
+  if (user && (action === "password" || action === "recovery-code"))
+    return (
+      <Password
+        mode={action}
+        user={user}
+        onSignedOut={onSignedOut}
+        onClose={() => setAction("")}
+      />
+    );
+  if (action === "terms") return <Terms onClose={() => setAction("")} />;
   return (
     <Dialog id="privacy" title="Tietosuoja ja evästeet" onClose={onClose} locked={busy}>
       {user && (
@@ -59,6 +71,10 @@ export function Privacy({ onClose, user, onDeleted }) {
           <h3>Omat tiedot · {user}</h3>
           {!action ? (
             <>
+              <button onClick={() => setAction("password")}>Vaihda salasana</button>
+              <button onClick={() => setAction("recovery-code")}>
+                Luo uusi palautuskoodi
+              </button>
               <button
                 onClick={() => {
                   setAction("export");
@@ -112,6 +128,12 @@ export function Privacy({ onClose, user, onDeleted }) {
           <div role="status">{message}</div>
         </section>
       )}
+      <p>Seloste 2 · 20.12.2026</p>
+      {!action && (
+        <button className="privacy-link" onClick={() => setAction("terms")}>
+          Käyttöehdot
+        </button>
+      )}
       <p>
         Voit harjoitella ilman tunnusta. Vapaa harjoitus ei tallennu pelaajatilille.
         Kirjautumalla voit osallistua kilpailuihin. Palvelua ei ole suunnattu lapsille.
@@ -130,7 +152,9 @@ export function Privacy({ onClose, user, onDeleted }) {
         <p>
           Tilin ja kilpailun tarjoamiseksi käsittelemme nimimerkkiä, käyttäjätunnistetta,
           tilin luontiaikaa, suolattua salasanatiivistettä sekä istunnon tunnisteen
-          tiivistettä ja päättymisaikaa. Perusteena on pyytämäsi pelipalvelun
+          tiivistettä ja päättymisaikaa. Uusille tileille tallennetaan myös hyväksytty
+          käyttöehtoversio ja hyväksymishetki. Salasanan palautusta varten säilytämme vain
+          uusimman palautuskoodin tiivisteen. Perusteena on pyytämäsi pelipalvelun
           toteuttaminen (sopimus).
         </p>
         <p>
@@ -160,13 +184,16 @@ export function Privacy({ onClose, user, onDeleted }) {
           Tilin tiedot ja tuloshistoria säilyvät tilin poistoon asti. Päiväkisojen
           kilpailureitit poistetaan tulosten vahvistamisen jälkeen, kun rata poistuu
           kisakalenterista. Vanhentuneet istunnot siivotaan tunnin välein ja
-          käynnistyksessä.
+          käynnistyksessä. Palautuskoodi korvataan käytön, salasanan vaihdon tai uuden
+          koodin luonnin yhteydessä. Pelkkä käyttämättömyys ei poista tiliä.
         </p>
         <p>
           Poisto koskee aktiivista tietokantaa heti. Palvelimella säilytetään enintään 14
           päivittäistä tietokantakopiota. Hetznerin seitsemän levykuvaa vaihtuvat
           kierrossa. Erilliset palautuskopiot poistetaan käsin, kun niitä ei enää tarvita
-          palautukseen. Varmuuskopioita käytetään vain palautukseen.
+          palautukseen. Varmuuskopioita käytetään vain palautukseen. Tukiviestejä
+          säilytetään asian selvittämisen ajan ja virhelokeja vain vian tai
+          tietoturvatapahtuman tutkimiseen tarvittavan ajan.
         </p>
       </details>
       <details>
@@ -175,7 +202,8 @@ export function Privacy({ onClose, user, onDeleted }) {
           Kirjautuneena voit ladata tietosi ja poistaa tilisi päävalikon kohdassa Omat
           tiedot ja tietosuoja. Voit myös pyytää ylläpidolta tietojen tarkastamista,
           oikaisua, poistoa, siirtoa tai käsittelyn rajoittamista sekä vastustaa
-          oikeutettuun etuun perustuvaa käsittelyä. Älä lähetä salasanaasi.
+          oikeutettuun etuun perustuvaa käsittelyä. Vastaamme yleensä kuukauden kuluessa.
+          Älä lähetä salasanaasi tai palautuskoodiasi.
         </p>
         <p>
           Voit tehdä valituksen{" "}

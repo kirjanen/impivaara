@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
-import { request, AccountError } from "./Account.js";
+import { Password, SavedCode } from "./Password.jsx";
+import { Terms } from "./Terms.jsx";
+import { accountRequest, AccountError } from "./Account.js";
 import { Dialog } from "./Dialog.jsx";
 import { Privacy } from "./Privacy.jsx";
 /** @param {{onClose:()=>void,onUser:(name:string|null)=>void}} props */
@@ -8,6 +10,9 @@ export function Login({ onClose, onUser }) {
   const password = useRef(/** @type {HTMLInputElement|null} */ (null));
   const [register, setRegister] = useState(false);
   const [pending, setPending] = useState(false);
+  const [terms, setTerms] = useState(false);
+  const [recover, setRecover] = useState(false);
+  const [code, setCode] = useState("");
   const [privacy, setPrivacy] = useState(false);
   const [error, setError] = useState("");
   const title = register ? "Luo tunnus" : "Kirjaudu";
@@ -21,13 +26,13 @@ export function Login({ onClose, onUser }) {
     setPending(true);
     setError("");
     try {
-      onUser(
-        await request(
-          register ? "auth/register" : "auth/login",
-          Object.fromEntries(data),
-        ),
+      const result = await accountRequest(
+        register ? "auth/register" : "auth/login",
+        Object.fromEntries(data),
       );
-      onClose();
+      onUser(result.user.username);
+      if (result.recoveryCode) setCode(result.recoveryCode);
+      else onClose();
     } catch (e) {
       setError(
         e instanceof AccountError
@@ -42,6 +47,8 @@ export function Login({ onClose, onUser }) {
       setPending(false);
     }
   }
+  if (code) return <SavedCode code={code} onClose={onClose} />;
+  if (recover) return <Password mode="recover" onClose={() => setRecover(false)} />;
   return (
     <Dialog id="auth" title={title} onClose={onClose} locked={pending}>
       <form id="auth-form" onSubmit={submit}>
@@ -84,6 +91,29 @@ export function Login({ onClose, onUser }) {
         >
           Tietosuoja ja evästeet
         </button>
+        <button
+          type="button"
+          className="privacy-link"
+          disabled={pending}
+          onClick={() => setTerms(true)}
+        >
+          Käyttöehdot
+        </button>
+        {register ? (
+          <label className="terms-check">
+            <input type="checkbox" name="termsVersion" value="1" required /> Hyväksyn
+            käyttöehdot
+          </label>
+        ) : (
+          <button
+            type="button"
+            className="privacy-link"
+            disabled={pending}
+            onClick={() => setRecover(true)}
+          >
+            Unohditko salasanan?
+          </button>
+        )}
         <div id="auth-error" role="alert">
           {error}
         </div>
@@ -107,6 +137,7 @@ export function Login({ onClose, onUser }) {
           Peruuta
         </button>
       </div>
+      {terms && <Terms onClose={() => setTerms(false)} />}
       {privacy && <Privacy onClose={() => setPrivacy(false)} />}
     </Dialog>
   );

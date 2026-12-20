@@ -3,8 +3,27 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { createApp } from "../src/app.js";
 import { openDatabase, migrate, readMigrations } from "../src/database.js";
+
+test("Migration 007 keeps previous accounts and does not invent terms acceptance", (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const migrations = readMigrations();
+  migrate(db, migrations.slice(0, 6));
+  db.exec(
+    "INSERT INTO users(username,username_key,password_hash,salt) VALUES('Koivu','koivu',X'12',X'34')",
+  );
+  migrate(db, migrations);
+  const row = db.prepare("SELECT * FROM users WHERE username_key='koivu'").get();
+  assert.equal(row.username, "Koivu");
+  assert.equal(row.password_hash[0], 0x12);
+  assert.equal(row.salt[0], 0x34);
+  assert.equal(row.recovery_hash, null);
+  assert.equal(row.terms_version, null);
+  assert.equal(row.terms_accepted_at, null);
+});
 
 test("Health reports the live database and closing the app releases it", async () => {
   const app = createApp({ filename: ":memory:" });

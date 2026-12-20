@@ -2,7 +2,9 @@ import { gunzipSync } from "node:zlib";
 
 export function exportPlayer(db, id) {
   const user = db
-    .prepare("SELECT id, username, created_at FROM users WHERE id=?")
+    .prepare(
+      "SELECT id, username, created_at, terms_version, terms_accepted_at FROM users WHERE id=?",
+    )
     .get(id);
   const sessions = db
     .prepare("SELECT expires_at FROM sessions WHERE user_id=? AND expires_at>?")

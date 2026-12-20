@@ -92,6 +92,10 @@ export default function App({ launch, busy, status }) {
         <Privacy
           user={user}
           onClose={close}
+          onSignedOut={() => {
+            setUser(null);
+            close();
+          }}
           onDeleted={() => {
             setUser(null);
             setMessage("Tunnus ja pelitiedot poistettu.");

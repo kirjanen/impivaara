@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { createApp } from "../src/app.js";
 import { gzipSync } from "node:zlib";
 
-const credentials = { username: "Mänty-7", password: "a long test phrase 2026" };
+const credentials = {
+  username: "Mänty-7",
+  password: "a long test phrase 2026",
+  termsVersion: "1",
+};
 function setup(t, production = false) {
   const app = createApp({ filename: ":memory:", production, secureCookies: true });
   t.after(() => app.close());
@@ -19,6 +23,87 @@ function setup(t, production = false) {
   return { app, post, me };
 }
 const session = (response) => response.headers["set-cookie"].split(";")[0];
+
+test("Registration records terms and only a digest of a single-use recovery code", async (t) => {
+  const { app, post, me } = setup(t);
+  for (const termsVersion of [undefined, "0"])
+    assert.equal(
+      (await post("register", { ...credentials, termsVersion })).statusCode,
+      400,
+    );
+  const registered = await post("register");
+  const { recoveryCode } = registered.json();
+  const row = app.db
+    .prepare("SELECT recovery_hash,terms_version,terms_accepted_at FROM users")
+    .get();
+  assert.equal(row.terms_version, "1");
+  assert.ok(row.terms_accepted_at > 0);
+  assert.notEqual(row.recovery_hash, recoveryCode);
+  const cookie = session(registered);
+  const other = session(await post("login"));
+  const newPassword = "a different long test phrase";
+  const body = { username: credentials.username, recoveryCode, newPassword };
+  assert.equal(
+    (await post("recover", { ...body, newPassword: "short" })).statusCode,
+    400,
+  );
+  assert.equal(
+    (await post("recover", { ...body, recoveryCode: "x".repeat(32) })).statusCode,
+    401,
+  );
+  assert.ok(await me(cookie));
+  const responses = await Promise.all([post("recover", body), post("recover", body)]);
+  assert.deepEqual(responses.map((r) => r.statusCode).sort(), [200, 401]);
+  const result = responses.find((r) => r.statusCode === 200);
+  assert.notEqual(result.json().recoveryCode, recoveryCode);
+  assert.equal(result.headers["cache-control"], "no-store");
+  assert.equal((await post("recover", body)).statusCode, 401);
+  assert.equal(await me(cookie), null);
+  assert.equal(await me(other), null);
+  assert.equal((await post("login")).statusCode, 401);
+  assert.equal(
+    (await post("login", { ...credentials, password: newPassword })).statusCode,
+    200,
+  );
+});
+
+test("Legacy players can issue a code, replace it and change password", async (t) => {
+  const { app, post, me } = setup(t);
+  const cookie = session(await post("register"));
+  app.db.exec(
+    "UPDATE users SET recovery_hash=NULL,terms_version=NULL,terms_accepted_at=NULL",
+  );
+  const call = (path, payload = credentials) =>
+    app.inject({
+      method: "POST",
+      url: "/api/v1/account/" + path,
+      headers: { cookie, "x-impivaara": "1" },
+      payload,
+    });
+  const newPassword = "replacement test password";
+  for (const path of ["recovery-code", "password"])
+    assert.equal(
+      (await call(path, { ...credentials, password: "wrong", newPassword })).statusCode,
+      401,
+    );
+  const old = (await call("recovery-code")).json().recoveryCode;
+  const next = (await call("recovery-code")).json().recoveryCode;
+  assert.match(old, /^[\w-]{32}$/);
+  assert.notEqual(old, next);
+  const recover = (recoveryCode) =>
+    post("recover", { username: credentials.username, newPassword, recoveryCode });
+  assert.equal((await recover(old)).statusCode, 401);
+  const result = await call("password", { ...credentials, newPassword });
+  assert.equal(result.statusCode, 200);
+  assert.match(result.json().recoveryCode, /^[\w-]{32}$/);
+  assert.equal(await me(cookie), null);
+  assert.equal((await recover(next)).statusCode, 401);
+  assert.equal((await post("login")).statusCode, 401);
+  assert.equal(
+    (await post("login", { ...credentials, password: newPassword })).statusCode,
+    200,
+  );
+});
 
 test("Private export and permanent erasure are limited to the authenticated player", async (t) => {
   const { app, post, me } = setup(t, true);
@@ -53,7 +138,7 @@ test("Private export and permanent erasure are limited to the authenticated play
   }
   const data = await call("export");
   assert.equal(data.headers["cache-control"], "no-store");
-  assert.doesNotMatch(data.body, /password|salt|token|Other|seed/i);
+  assert.doesNotMatch(data.body, /password|salt|token|Other|seed|recovery/i);
   assert.equal(data.json().attempts.length, 1);
   assert.deepEqual(data.json().attempts[0].route, [[1, 2]]);
   assert.equal(data.json().attempts[0].splits.length, 1);
@@ -74,7 +159,8 @@ test("New account, session rotation, login and logout", async (t) => {
   const result = await post("register");
   assert.equal(result.statusCode, 201, result.body);
   const user = { id: 1, username: credentials.username };
-  assert.deepEqual(result.json(), { user });
+  assert.deepEqual(result.json().user, user);
+  assert.match(result.json().recoveryCode, /^[\w-]{32}$/);
   assert.equal(result.headers["cache-control"], "no-store");
   const header = result.headers["set-cookie"];
   for (const flag of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/api"])

@@ -16,7 +16,9 @@ export function Dialog({ id, title, onClose, children, back, locked = false, lab
       onCancel={(event) => {
         if (locked) event.preventDefault();
       }}
-      onClose={onClose}
+      onClose={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
       {label && <div className="label">{label}</div>}
       <h2 id={id + "-title"}>{title}</h2>

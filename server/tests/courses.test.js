@@ -19,6 +19,7 @@ async function setup(t) {
     const result = await call("", "auth/register", {
       username,
       password: "a long test phrase 2026",
+      termsVersion: "1",
     });
     assert.equal(result.statusCode, 201);
     return result.headers["set-cookie"].split(";")[0];

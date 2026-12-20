@@ -243,7 +243,9 @@ form button {
   margin: 16px 0 5px;
   font-weight: 600;
 }
-#auth input,
+#password-tools input,
+#saved-code input,
+#auth input:not([type="checkbox"]),
 #privacy input {
   width: 100%;
   padding: 11px 12px;
@@ -570,6 +572,45 @@ thead th[aria-sort="descending"] button::after {
   letter-spacing: normal;
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+#auth-form .privacy-link {
+  margin-right: 14px;
+}
+#auth .terms-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#auth .terms-check input {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+#terms,
+#password-tools,
+#saved-code {
+  max-height: 90dvh;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#terms h3 {
+  color: #ffb481;
+}
+#password-tools label {
+  display: block;
+  margin-top: 12px;
+}
+#password-tools [role="alert"] {
+  color: #ffae93;
+}
+#saved-code input {
+  font: clamp(11px, 3vw, 16px) monospace;
+}
+#saved-code button,
+#password-tools button {
+  height: auto;
+  min-height: 46px;
+  letter-spacing: normal;
 }
 #privacy {
   width: min(94vw, 600px);
