@@ -1,0 +1,9 @@
+[Unit]
+Description=Impivaara backup at 04:00 Helsinki time
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 Europe/Helsinki
+Persistent=true
+
+[Install]
+WantedBy=timers.target
