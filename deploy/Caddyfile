@@ -1,0 +1,22 @@
+mikrowatti.fi, www.mikrowatti.fi {
+	respond "404 Not Found" 404
+}
+
+impivaara.mikrowatti.fi {
+	encode zstd gzip
+
+	handle /impivaara/api/* {
+		uri strip_prefix /impivaara
+		reverse_proxy 127.0.0.1:3000
+	}
+
+	@oldApi path /api /api/*
+	handle @oldApi {
+		respond "404 Not Found" 404
+	}
+
+	handle {
+		root * /var/www/impivaara
+		file_server
+	}
+}

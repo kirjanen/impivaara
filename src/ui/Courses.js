@@ -1,4 +1,5 @@
 import { drawRoute } from "./RouteMap.js";
+import { apiV1 } from "./api.js";
 import { config } from "../config.js";
 import { generatorVersion } from "../seeds.js";
 
@@ -9,7 +10,7 @@ export class CourseError extends Error {}
 
 /** @param {string} path @param {object} [body] */
 export async function api(path, body) {
-  const response = await fetch("/api/v1/" + path, {
+  const response = await fetch(apiV1 + path, {
     method: body ? "POST" : "GET",
     headers: body ? { "Content-Type": "application/json", "X-Impivaara": "1" } : {},
     body: body ? JSON.stringify(body) : undefined,

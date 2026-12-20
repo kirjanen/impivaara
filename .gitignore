@@ -20,3 +20,6 @@ Connections_incoming.txt
 .env
 .env.*
 !.env.example
+
+# Local production release
+/impivaara-domain.tar.gz

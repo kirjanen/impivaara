@@ -1,0 +1,54 @@
+# Impivaaran julkaisu mikrowatti.fi-palvelimelle
+
+Caddy palvelee peliä vain osoitteessa https://impivaara.mikrowatti.fi.
+Pääosoite ja www palauttavat 404. Vanha IP-sivusto poistuu. Palvelin kuuntelee
+paikallisesti porttia 3000. Tuotantotilan eväste käyttää polkua /impivaara/api.
+Pelaajien pitää ladata sivu uudelleen ja kirjautua uudestaan.
+
+## Windows, projektin juuresta
+
+```powershell
+$env:VITE_API_ENABLED = 'true'
+$env:VITE_API_BASE = '/impivaara/api'
+npm.cmd run build
+if ($LASTEXITCODE) { throw 'Build failed' }
+tar.exe -czf "impivaara-domain.tar.gz" build server/src/app.js server/src/auth.js deploy/Caddyfile deploy/domain.sh
+if ($LASTEXITCODE) { throw 'Archive failed' }
+scp "impivaara-domain.tar.gz" kirja@62.238.115.192:
+ssh kirja@62.238.115.192
+```
+
+## Ubuntu, vaiheen 1 palvelimella
+
+Varaa lyhyt käyttökatko palvelun uudelleenkäynnistykselle. Tarkista ennen
+hyväksyntää, ettei Caddyfilen vaihto poista muiden palveluiden asetuksia.
+Jos palvelimen app.js tai auth.js sisältää omia muutoksia, yhdistä ne ensin.
+
+```bash
+stage=$(mktemp -d)
+tar -xzf ~/impivaara-domain.tar.gz -C "$stage" && bash "$stage/deploy/domain.sh"
+```
+
+Skripti varmistaa nykyiset tiedostot ja yrittää palauttaa ne asennusvirheessä.
+Se ei muokkaa tietokantaa. Tarkista selaimessa kirjautuminen ja rata.
+Tarkista myös pääosoitteet (404) ja varmista, ettei IP enää avaa peliä.
+
+```bash
+curl -I https://mikrowatti.fi
+curl -I https://www.mikrowatti.fi
+curl -fsS https://impivaara.mikrowatti.fi/impivaara/api/v1/health
+curl -I https://62.238.115.192
+```
+
+IP-osoitteen TLS-yhteys voi päättyä varmennevirheeseen. Jos joudut palaamaan
+vaiheeseen 1, aseta save-muuttuja skriptin tulostamaan hakemistoon ja aja
+seuraavat komennot. Julkaisun uudet staattiset tiedostot jäävät levylle.
+
+```bash
+save=/var/backups/impivaara-domain.XXXXXXXX
+sudo cp -a "$save/Caddyfile" /etc/caddy/
+sudo cp -a "$save/app.js" "$save/auth.js" /opt/impivaara/server/src/
+sudo cp -a "$save/impivaara/." /var/www/impivaara/
+sudo systemctl restart impivaara
+sudo systemctl reload caddy
+```

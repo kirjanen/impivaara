@@ -21,12 +21,12 @@ function hashPassword(password, salt) {
   });
 }
 
-export async function auth(app, { secureCookies }) {
+export async function auth(app, { secureCookies, cookiePath }) {
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   const db = app.db;
   const options = {
-    path: "/api",
+    path: cookiePath,
     httpOnly: true,
     sameSite: "strict",
     secure: secureCookies,

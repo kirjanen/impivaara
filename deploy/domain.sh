@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+site=/var/www/impivaara
+src=/opt/impivaara/server/src
+conf=/etc/caddy/Caddyfile
+test -s build/index.html
+test -s "$site/index.html"
+systemctl show impivaara -p Environment --value | grep -qw NODE_ENV=production
+sudo caddy validate --config deploy/Caddyfile --adapter caddyfile
+sudo diff -u "$conf" deploy/Caddyfile || test "$?" = 1
+read -rp 'Replace current Caddyfile and deploy Impivaara? Type yes: ' answer
+[[ $answer == yes ]]
+save=$(sudo mktemp -d /var/backups/impivaara-domain.XXXXXXXX)
+echo "Rollback directory: $save"
+sudo cp -a "$conf" "$src/app.js" "$src/auth.js" "$site" "$save/"
+rollback() {
+    trap - ERR
+    echo "Restoring from $save" >&2
+    sudo cp -a "$save/Caddyfile" "$conf"
+    sudo cp -a "$save/app.js" "$save/auth.js" "$src/"
+    sudo cp -a "$save/impivaara/." "$site/"
+    sudo systemctl restart impivaara
+    sudo systemctl reload caddy
+}
+trap rollback ERR
+sudo install -m 644 server/src/app.js server/src/auth.js "$src/"
+sudo cp -R build/. "$site/"
+sudo install -m 644 deploy/Caddyfile "$conf"
+sudo systemctl restart impivaara
+curl -fsS --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/api/v1/health
+sudo systemctl reload caddy
+host=impivaara.mikrowatti.fi
+check() {
+    curl -sS --max-time 10 --resolve "$host:443:127.0.0.1" "$@" "https://$host$path"
+}
+path=/impivaara/api/v1/health
+check -f | grep -F '"database":"ok"'
+path=/api/v1/health
+[[ $(check -o /dev/null -w '%{http_code}') == 404 ]]
+path=/
+check -f | cmp - build/index.html
+trap - ERR
+echo 'Deployment checked.'

@@ -31,6 +31,10 @@ export function createApp({
       return reply.code(503).send({ status: "error", database: "unavailable" });
     }
   });
-  app.register(auth, { prefix: "/api/v1", secureCookies });
+  app.register(auth, {
+    prefix: "/api/v1",
+    secureCookies,
+    cookiePath: production ? "/impivaara/api" : "/api",
+  });
   return app;
 }

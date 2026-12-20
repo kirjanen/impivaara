@@ -5,15 +5,27 @@ import { createApp } from "../server/src/app.js";
 test("Player can register, reload, sign out and log in from the menu", async ({
   page,
 }) => {
-  const app = createApp({ filename: ":memory:", secureCookies: false });
+  const app = createApp({ filename: ":memory:", production: true, secureCookies: false });
   let web;
   try {
     const address = await app.listen({ host: "127.0.0.1", port: 0 });
     web = await createServer({
       mode: "smoke",
       cacheDir: "node_modules/.vite-account",
-      define: { "import.meta.env.VITE_API_ENABLED": JSON.stringify("true") },
-      server: { host: "127.0.0.1", port: 5190, proxy: { "/api": address } },
+      define: {
+        "import.meta.env.VITE_API_ENABLED": JSON.stringify("true"),
+        "import.meta.env.VITE_API_BASE": JSON.stringify("/impivaara/api"),
+      },
+      server: {
+        host: "127.0.0.1",
+        port: 5190,
+        proxy: {
+          "/impivaara/api/": {
+            target: address,
+            rewrite: (path) => path.slice("/impivaara".length),
+          },
+        },
+      },
     });
     await web.listen();
     await page.goto(web.resolvedUrls.local[0]);
