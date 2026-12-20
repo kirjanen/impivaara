@@ -40,7 +40,11 @@ Add migrations in `server/migrations/` with consecutive names such as
 `002_users.sql`. The runner handles transactions. Applied migrations are
 checked by name and SHA-256 checksum, so make changes in a new file.
 The first migration defines map seeds as text to preserve exact values and
-distinguishes generator versions. Gameplay does not yet write to the database.
+distinguishes generator versions. Signed-in play stores attempts, results,
+splits and competition routes. Production requires an absolute `IMPIVAARA_DB`
+path to an initialized database. Use `npm run db:migrate` with that path only
+when intentionally initializing a new installation. Restore a missing production
+database from backup before restarting. See [production review](PRODUCTION-REVIEW.md).
 
 ## Player accounts
 

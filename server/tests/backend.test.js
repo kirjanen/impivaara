@@ -7,6 +7,35 @@ import { DatabaseSync } from "node:sqlite";
 import { createApp } from "../src/app.js";
 import { openDatabase, migrate, readMigrations } from "../src/database.js";
 
+test("Production requires an existing initialized database", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "impivaara-production-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const filename = join(dir, "production.db");
+  assert.throws(
+    () => createApp({ production: true, filename: "relative.db" }),
+    /absolute/,
+  );
+  assert.throws(() => createApp({ production: true, filename }));
+  new DatabaseSync(filename).close();
+  assert.throws(() => createApp({ production: true, filename }));
+  openDatabase(filename).close();
+  const app = createApp({ production: true, filename });
+  await app.close();
+});
+
+test("API error responses keep internal details private and disable caching", async (t) => {
+  const app = createApp({ filename: ":memory:" });
+  t.after(() => app.close());
+  app.get("/test-error", async () => {
+    throw new Error("local test detail");
+  });
+  const response = await app.inject({ url: "/test-error" });
+  assert.equal(response.statusCode, 500);
+  assert.deepEqual(response.json(), { error: "internal_error" });
+  assert.equal(response.headers["cache-control"], "no-store");
+  assert.equal(response.headers["x-content-type-options"], "nosniff");
+});
+
 test("Migration 007 keeps previous accounts and does not invent terms acceptance", (t) => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());

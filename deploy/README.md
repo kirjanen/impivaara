@@ -32,6 +32,10 @@ node --test deploy/backup.test.mjs
 
 Estä julkinen pääsy peliin ennen palautusta. Varmista [poistojen täsmäytys](PRIVACY.md)
 ennen liikenteen avaamista, myös palautettaessa vanha levykuva.
+Palautustyökalu poistaa palautettavasta kannasta istunnot ja palautuskoodien
+tiivisteet. Pelaajien on luotava uudet koodit kirjautumisen jälkeen.
+Salasanat palautuvat kopion ajankohtaan. Varmista muuttuneet salasanat ennen
+palvelun avaamista. Päivitä myös palvelimelle asennettu työkalu ohjeen mukaan.
 
 Varaa huoltoikkuna ja tarkista vapaa levytila usealle kannan kopiolle. Älä päivitä palvelua samaan aikaan. Palautus korvaa kaikki valitun kopion jälkeiset muutokset ja kirjaa käyttäjät ulos. Se edellyttää toimivaa nykyistä kantaa turvakopiota varten. Jos nykyinen kanta puuttuu tai on vioittunut, tarvitaan erillinen käsin tehtävä palautus.
 

@@ -41,6 +41,9 @@ sudo useradd --system --user-group --home-dir /var/lib/impivaara --shell /usr/sb
 sudo install -d -o impivaara -g impivaara -m 700 /var/lib/impivaara
 gzip -dk recovery/impivaara.db.gz
 sqlite3 recovery/impivaara.db 'DELETE FROM sessions;'
+if sqlite3 recovery/impivaara.db "SELECT name FROM pragma_table_info('users')" | grep -qx recovery_hash; then
+    sqlite3 recovery/impivaara.db 'UPDATE users SET recovery_hash=NULL;'
+fi
 sqlite3 -readonly recovery/impivaara.db 'PRAGMA integrity_check; PRAGMA foreign_key_check;'
 ```
 

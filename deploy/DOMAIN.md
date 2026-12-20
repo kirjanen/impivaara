@@ -16,13 +16,21 @@ $env:VITE_API_ENABLED = 'true'
 $env:VITE_API_BASE = '/impivaara/api'
 npm.cmd run build
 if ($LASTEXITCODE) { throw 'Build failed' }
-tar.exe -czf "impivaara-domain.tar.gz" build server/src/app.js server/src/auth.js server/src/privacy.js server/migrations/007_recovery.sql deploy/Caddyfile deploy/domain.sh
+tar.exe -czf "impivaara-domain.tar.gz" build server/src/app.js server/src/auth.js server/src/privacy.js server/migrations/007_recovery.sql deploy/Caddyfile deploy/domain.sh deploy/backup.mjs
 if ($LASTEXITCODE) { throw 'Archive failed' }
 scp "impivaara-domain.tar.gz" kirja@62.238.115.192:
 ssh kirja@62.238.115.192
 ```
 
-## Ubuntu, vaiheen 1 palvelimella
+## Ubuntu, olemassa oleva asennus
+
+Tämä päivitys olettaa, että systemd-yksikössä on suoraan määritelty
+`NODE_ENV=production` ja `IMPIVAARA_DB=/var/lib/impivaara/impivaara.db`.
+Kannan pitää olla alustettu ennen palvelun käynnistystä. Uudelle palvelimelle
+palautetaan ensin tietokanta [palautusohjeen](RESTORE.md) mukaan.
+Päivitys asentaa myös palautustyökalun, joka mitätöi kopion istunnot ja
+palautuskoodit palautuksen yhteydessä. Työkalun päivitys säilyy, vaikka
+selainpeli ja taustapalvelu palautettaisiin aiempaan versioon.
 
 Varaa lyhyt käyttökatko palvelun uudelleenkäynnistykselle. Tarkista ennen
 hyväksyntää, ettei Caddyfilen vaihto poista muiden palveluiden asetuksia.
