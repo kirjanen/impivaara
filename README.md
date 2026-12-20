@@ -1,15 +1,26 @@
-# impivaara
+# Impivaara
 
-Simple orienteering simulator game that is playable in web browsers.
-The game requires modern browser with HTML5, ES6 and WebGL support.
+**[Play Impivaara](https://impivaara.mikrowatti.fi/)** · [Public beta v1.0.0-beta.1](https://github.com/kirjanen/impivaara/tree/v1.0.0-beta.1)
 
-PS4-tier or better graphich card is recommended.
+Impivaara is a browser-based 3D orienteering game set in a procedurally
+generated Finnish forest. Navigate by headlamp, read the contour lines on
+your map and choose your own route between controls.
 
-Currently the game is in early development phase. So keep waiting please...
+## How to play
 
-## Try it online
+Open the game in a modern browser with WebGL support. The menus are in Finnish.
+Choose **Harjoitus** to practice without an account, or select **Kirjaudu**
+to sign in or create an account for daily competitions (**Kisat**).
 
-[Launch Impivaara](https://kirjanen.github.io/impivaara/)
+- **Keyboard and mouse:** Move with WASD or the arrow keys. Click and drag to look around.
+- **Touchscreen:** Hold a finger on the playing area to run and slide it to steer.
+- **Map and controls:** Look down to see the map. Visit the controls in order.
+  Each control registers automatically when you get close enough.
+
+After a race, compare split times and routes with other runners. Check
+**Saavutukset** for medals and achievements.
+
+Found a bug or have a suggestion? [Open a GitHub issue](https://github.com/kirjanen/impivaara/issues).
 
 ## Development
 
