@@ -105,6 +105,7 @@ class Game {
         mask,
         terrain.outcrops,
         terrain.wetlands,
+        terrain.cliffMask,
       );
       this.undergrowth = new Undergrowth(scene, terrain, course, mask);
       this.ribbon.isVisible = true;

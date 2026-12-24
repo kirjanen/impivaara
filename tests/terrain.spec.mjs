@@ -1,3 +1,6 @@
+import { Thickets } from "../src/environment/Thickets.js";
+import { randomStream } from "../src/seeds.js";
+import { selectCliffs, carveCliffs } from "../src/terrain/Cliffs.js";
 import { mossTexture } from "../src/terrain/Moss.js";
 import { wetlands } from "../src/terrain/Wetlands.js";
 import { addKnolls } from "../src/terrain/Knolls.js";
@@ -187,4 +190,44 @@ test("reclassify only the inner wetland zones on a gentle slope", () => {
   expect(count(0)).toBe(4096 - 917 - 980 - 676);
   expect(count(3)).toBe(676 / 2);
   expect(count(1)).toBe(917 + Math.floor(980 * 0.15));
+});
+
+test("cliffs follow steep contour segments, favour steeper grades and avoid water", () => {
+  const path = Array.from({ length: 220 }, (_, i) => ({ x: i + 10, z: 32 }));
+  function generate(grade, height = 10) {
+    const hm = { getXsize: () => 256, get: (x, z) => height + grade * (z - 32) };
+    return selectCliffs(hm, [{ height, path }], "rock");
+  }
+  expect(generate(0.3)).toEqual([]);
+  expect(generate(1, 0)).toEqual([]);
+  const steep = generate(0.9),
+    moderate = generate(0.5);
+  // Six original sites on this slope, rounded to 60% after thinning.
+  expect(steep).toHaveLength(4);
+  expect(moderate.length).toBeGreaterThan(0);
+  expect(steep.length).toBeGreaterThan(moderate.length);
+  expect(steep[0].length).toBeGreaterThan(moderate[0].length);
+  expect(steep[0].drop).toBeGreaterThan(moderate[0].drop);
+  expect(steep.every((c) => c.points.every((p) => path.includes(p)))).toBe(true);
+  const surface = { getXsize: () => 256, h: Array(256 * 256).fill(10) };
+  const mask = carveCliffs(surface, steep);
+  const x = steep[0].points[6].x;
+  expect(surface.h[33 * 256 + x]).toBeGreaterThan(11);
+  expect(surface.h[31 * 256 + x]).toBeLessThan(9);
+  expect(surface.h[36 * 256 + x]).toBe(10);
+  expect(mask[16 * 128 + (x >> 1)]).toBe(255);
+});
+
+test("dry maps add a large thicket and small stands after the original stands", () => {
+  const make = () => new Thickets({ getY: () => 10 }, randomStream("dry", "thickets"));
+  const t = make();
+  expect(t.patches).toHaveLength(41);
+  expect(t.patches.slice(0, 16).every((p) => p.radius >= 38 && p.radius < 74)).toBe(true);
+  expect(t.patches[16].radius).toBeGreaterThanOrEqual(90);
+  expect(t.patches.slice(17).every((p) => p.radius >= 12 && p.radius < 27)).toBe(true);
+  expect(t.patches.every((p) => t.contains(p.x, p.z))).toBe(true);
+  expect(t.patches.map((p) => p.x)).toEqual(make().patches.map((p) => p.x));
+  expect(
+    new Thickets({ getY: () => 0 }, randomStream("wet", "thickets")).patches,
+  ).toHaveLength(0);
 });

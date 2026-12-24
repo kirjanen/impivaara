@@ -211,6 +211,17 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       const pixels = ctx.getImageData(0, 0, map.resolution, map.resolution).data;
       const scale = map.resolution / terrain.size;
       const hills = window.__impivaara.terrain.knolls;
+      const cliffs = window.__impivaara.terrain.cliffs;
+      const blackCliffs = cliffs.filter(({ points }) => {
+        const p = points[Math.floor(points.length / 2)];
+        const i =
+          4 *
+          (Math.floor(map.resolution - p.z * scale) * map.resolution +
+            Math.floor(p.x * scale));
+        return pixels[i] === 16 && pixels[i + 1] === 20 && pixels[i + 2] === 22;
+      });
+      if (!cliffs.length || blackCliffs.length < 0.9 * cliffs.length)
+        throw new Error("Missing black cliff symbols on contours");
       let marshLines = false,
         openGround = false;
       for (let i = 0; i < pixels.length && !(marshLines && openGround); i += 4 * 4) {
@@ -377,6 +388,40 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     expect(layout.rocks).toBe(config.forest.rocks + layout.count - 1);
 
     // Draw isolated symbols so neighbouring rocks cannot affect the pixel check.
+    const island = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1024;
+      const ctx = canvas.getContext("2d");
+      const ring = (start, end) => [
+        { x: start, z: start },
+        { x: end, z: start },
+        { x: end, z: end },
+        { x: start, z: end },
+        { x: start, z: start },
+      ];
+      const terrain = {
+        hm: { getXsize: () => 256 },
+        outcrops: new Uint8Array(128 * 128),
+        wetlands: new Uint8Array(128 * 128),
+        thickets: { patches: [] },
+        knolls: [],
+        cliffs: [],
+        contours: [
+          { height: 0, path: ring(0, 255) },
+          { height: 0, path: ring(80, 160) },
+          { height: 0, path: ring(10, 230).reverse() },
+          { height: 0, path: ring(105, 135).reverse() },
+        ],
+      };
+      window.__impivaara.map.constructor.draw(ctx, 1024, terrain, { controls: [] });
+      return [50, 90, 120, 245].map((x) =>
+        Array.from(ctx.getImageData(x, 1024 - x, 1, 1).data).slice(0, 3),
+      );
+    });
+    const blue = [0, 163, 221],
+      white = [255, 255, 255];
+    expect(island).toEqual([blue, white, blue, white]);
+
     const symbols = await page.evaluate(({ terrain, map, rocks }) => {
       const paper = window.__impivaara.map;
       const canvas = document.createElement("canvas");

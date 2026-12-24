@@ -10,6 +10,25 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 
 // Scale only the printed symbols, preserving placement clearances.
 const pointSymbolScale = 0.75;
+const indexContourWidth = 1.4 * 2.5;
+
+/** @param {import("@babylonjs/core").ICanvasRenderingContext | CanvasRenderingContext2D} ctx
+ * @param {number} size @param {import("../terrain/Cliffs.js").Cliff[]} cliffs */
+function drawCliffs(ctx, size, cliffs) {
+  const scale = size / config.terrain.size;
+  ctx.save();
+  ctx.strokeStyle = "#101416";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = indexContourWidth * scale;
+  for (const { points } of cliffs) {
+    ctx.beginPath();
+    ctx.moveTo(points[0].x * scale, size - points[0].z * scale);
+    for (let i = 1; i < points.length; i++)
+      ctx.lineTo(points[i].x * scale, size - points[i].z * scale);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 export default class Map {
   /**
@@ -184,9 +203,26 @@ export default class Map {
       ctx.fill();
     }
 
-    const hm = terrain.hm;
     const water = config.terrain.waterLevel;
-    const paths = hm.getPaths();
+    const paths = terrain.contours;
+
+    // Lake and island rings wind in opposite directions. A single fill
+    // leaves land visible, including the contours and vegetation on islands.
+    ctx.beginPath();
+    for (const { height, path } of paths) {
+      if (height !== water) continue;
+      // The land surrounding the map starts at the grid origin.
+      if (path[0].x === 0 && path[0].z === 0) continue;
+      ctx.moveTo(multi * path[0].x, reso - multi * path[0].z);
+      for (let i = 1; i < path.length; i++)
+        ctx.lineTo(multi * path[i].x, reso - multi * path[i].z);
+      ctx.closePath();
+    }
+    ctx.fillStyle = "#00A3DD";
+    ctx.fill();
+    ctx.strokeStyle = "#222";
+    ctx.lineWidth = multi * 1.8;
+    ctx.stroke();
 
     for (let j = 0; j < paths.length; j++) {
       const { height, path } = paths[j];
@@ -195,7 +231,7 @@ export default class Map {
         if (isShortRing(path)) continue;
         // Käyräväli on 5 m, joten johtokäyrä piirretään 25 m välein.
         ctx.strokeStyle = "#BC5E1E"; // PMS 471
-        ctx.lineWidth = multi * 1.4 * (height % 25 === 0 ? 2.5 : 1.5);
+        ctx.lineWidth = multi * (height % 25 === 0 ? indexContourWidth : 1.4 * 1.5);
         ctx.beginPath();
         ctx.moveTo(multi * path[0].x, reso - multi * path[0].z);
         for (let i = 1; i < path.length; i++) {
@@ -207,19 +243,6 @@ export default class Map {
           ctx.moveTo(multi * x, reso - multi * z);
           ctx.lineTo(multi * endX, reso - multi * endZ);
         }
-        ctx.stroke();
-      } else if (height === water && path[0].x > 20) {
-        // Musta rantaviiva, älä piirrä tämän alapuolisisa käyriä.
-        ctx.strokeStyle = "#222";
-        ctx.lineWidth = multi * 1.8; // 0.18mm
-        ctx.beginPath();
-        ctx.moveTo(multi * path[0].x, reso - multi * path[0].z);
-        for (let i = 1; i < path.length; i++) {
-          ctx.lineTo(multi * path[i].x, reso - multi * path[i].z);
-        }
-        ctx.closePath();
-        ctx.fillStyle = "#00A3DD"; // PMS 299
-        ctx.fill();
         ctx.stroke();
       }
     }
@@ -247,6 +270,8 @@ export default class Map {
       );
       ctx.fill();
     }
+
+    drawCliffs(ctx, reso, terrain.cliffs);
 
     // Piirä ratapainatus. Lähtö ja maali ovat samassa listassa.
     const controls = course.controls;

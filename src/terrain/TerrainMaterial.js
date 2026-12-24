@@ -53,7 +53,7 @@ class GroundCover extends MaterialPluginBase {
         vec4 grain=texture2D(groundDetails,(groundXZ+drift)/3.7);
         float variation=(patches.a-0.5)*0.45+(grain.a-0.5)*0.25+(site.a-0.5)*0.6;
         float ridge=site.g+variation*0.55;
-        vec2 zones=texture2D(surfaceZones,(groundXZ+drift)/${config.terrain.size.toFixed(1)}).rg;
+        vec3 zones=texture2D(surfaceZones,(groundXZ+drift)/${config.terrain.size.toFixed(1)}).rgb;
         float exposed=smoothstep(0.18,0.82,zones.r+(grain.a-0.5)*0.25);
         float wet=1.0-smoothstep(0.05,1.25,vPositionW.y-(${config.terrain.waterLevel.toFixed(2)})+variation*0.6);
         float stone=smoothstep(${rockSlope}-0.13,${rockSlope}+0.13,site.r+variation*0.35);
@@ -77,6 +77,15 @@ class GroundCover extends MaterialPluginBase {
         vec3 peat=vec3(0.048,0.033,0.021)*(0.55+grain.b);
         vec3 sphagnum=mix(vec3(0.112,0.126,0.045),vec3(0.205,0.146,0.062),sedge)*(0.42+1.65*mossDetail);
         cover=mix(cover,mix(peat,sphagnum,hummock),mire);
+        // Project the granite vertically so steep faces retain their grain.
+        if (zones.b>0.01) {
+          vec2 wallUV=vec2(groundXZ.x+groundXZ.y*0.73,vPositionW.y);
+          vec4 wall=texture2D(groundDetails,wallUV/4.5);
+          float seam=abs(fract(vPositionW.y*0.82+0.14*wall.a+0.08*groundXZ.x)-0.5);
+          vec3 granite=vec3(0.135,0.129,0.123)*(0.34+wall.g)*(0.67+0.62*wall.b);
+          granite*=0.5+0.5*smoothstep(0.0,0.055,seam);
+          cover=mix(cover,granite,smoothstep(0.08,0.82,zones.b));
+        }
         vec3 silt=mix(soil*0.58,bedrock*0.72,stone*exposed);
         vec3 bank=mix(silt,heath*0.78,smoothstep(0.35,0.94,1.0-wet));
         baseColor.rgb=mix(cover,bank,wet)*(0.88+0.24*patches.a);
@@ -86,8 +95,15 @@ class GroundCover extends MaterialPluginBase {
 }
 /** @param {import("@babylonjs/core").Scene} scene
  * @param {import("./HeightMap.js").default} hm
- * @param {Uint8Array} cover @param {Uint8Array} outcrops @param {Uint8Array} wetlands */
-export default function createTerrainMaterial(scene, hm, cover, outcrops, wetlands) {
+ * @param {Uint8Array} cover @param {Uint8Array} outcrops @param {Uint8Array} wetlands @param {Uint8Array} cliffMask */
+export default function createTerrainMaterial(
+  scene,
+  hm,
+  cover,
+  outcrops,
+  wetlands,
+  cliffMask,
+) {
   const material = new StandardMaterial("forestFloor", scene);
   const moss = RawTexture.CreateRGBATexture(mossTexture(), 512, 512, scene, true, false);
   moss.wrapU = moss.wrapV = Texture.WRAP_ADDRESSMODE;
@@ -121,6 +137,7 @@ export default function createTerrainMaterial(scene, hm, cover, outcrops, wetlan
   for (let i = 0; i < outcrops.length; i++) {
     zones[4 * i] = 255 * outcrops[i];
     zones[4 * i + 1] = 85 * wetlands[i];
+    zones[4 * i + 2] = cliffMask[i];
     zones[4 * i + 3] = 255;
   }
   const exposure = RawTexture.CreateRGBATexture(

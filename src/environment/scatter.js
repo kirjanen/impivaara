@@ -26,6 +26,7 @@ function landPosition(
       y = terrain.getY(x, z);
     if (
       y > waterLevel + minHeight &&
+      !terrain.cliffMask[(Math.floor(z / 2) * size) / 2 + Math.floor(x / 2)] &&
       course.isClear(x, z, radius) &&
       (!markerRadius ||
         terrain.knolls.every(

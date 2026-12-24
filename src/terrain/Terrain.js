@@ -1,3 +1,4 @@
+import { selectCliffs, carveCliffs } from "./Cliffs.js";
 import { wetlands } from "./Wetlands.js";
 import { addKnolls } from "./Knolls.js";
 import { rockExposure } from "./RockExposure.js";
@@ -26,6 +27,9 @@ class Terrain {
     this.thickets = new Thickets(this, randomStream(seed, "thickets"));
     this.wetlands = wetlands(this, config.terrain.waterLevel);
     this.knolls = addKnolls(this);
+    this.contours = hm.getPaths();
+    this.cliffs = selectCliffs(hm, this.contours, seed);
+    this.cliffMask = carveCliffs(this.surface, this.cliffs);
   }
 
   /** @param {number} x @param {number} z */

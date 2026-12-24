@@ -38,19 +38,42 @@ export class Thickets {
   constructor(terrain, random) {
     const { size, waterLevel, minLandHeight } = config.terrain;
     const dry = waterLevel + minLandHeight;
-    for (let attempt = 0; attempt < 400 && this.patches.length < 16; attempt++) {
-      const radius = 38 + random() * 36;
-      const x = radius + random() * (size - 2 * radius);
-      const z = radius + random() * (size - 2 * radius);
-      if (
-        terrain.getY(x, z) <= dry ||
-        this.patches.some((p) => Math.hypot(x - p.x, z - p.z) < radius + p.radius)
-      )
-        continue;
-      const points = outline(x, z, radius, random);
-      if (points.some((p) => terrain.getY(p.x, p.z) <= dry)) continue;
-      this.patches.push({ x, z, radius, points });
-    }
+    // Place the original stands first to preserve their seeded outlines.
+    /** @param {number} count @param {number} minRadius @param {number} maxRadius @param {number} attempts */
+    const place = (count, minRadius, maxRadius, attempts, fitOutline = false) => {
+      const target = this.patches.length + count;
+      for (
+        let attempt = 0;
+        attempt < attempts && this.patches.length < target;
+        attempt++
+      ) {
+        const radius = minRadius + random() * (maxRadius - minRadius);
+        const x = radius + random() * (size - 2 * radius);
+        const z = radius + random() * (size - 2 * radius);
+        if (
+          terrain.getY(x, z) <= dry ||
+          this.patches.some(
+            (p) => Math.hypot(x - p.x, z - p.z) < (fitOutline ? 0 : radius) + p.radius,
+          )
+        )
+          continue;
+        const points = outline(x, z, radius, random);
+        if (points.some((p) => terrain.getY(p.x, p.z) <= dry)) continue;
+        // A large elongated stand may fit between existing stands even
+        // when their bounding circles intersect. Keep its rim clear of each.
+        if (
+          fitOutline &&
+          this.patches.some((p) =>
+            points.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < p.radius + 3),
+          )
+        )
+          continue;
+        this.patches.push({ x, z, radius, points });
+      }
+    };
+    place(16, 38, 74, 400);
+    place(1, 90, 110, 1800, true);
+    place(24, 12, 27, 600);
     // Estimate the proportion of plantable land using the same boundaries as the map.
     let land = 0,
       dense = 0;
