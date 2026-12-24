@@ -1,3 +1,6 @@
+import { addKnolls } from "./Knolls.js";
+import { rockExposure } from "./RockExposure.js";
+import { groundMask } from "./GroundCover.js";
 import { randomStream } from "../seeds.js";
 import { Thickets } from "../environment/Thickets.js";
 import { forestFloor, surfaceHeight } from "./Surface.js";
@@ -12,12 +15,24 @@ class Terrain {
     this.seed = seed;
     const hm = elevation(seed);
     this.hm = hm;
+    this.cover = groundMask(hm);
+    this.outcrops = rockExposure(this.cover, hm, config.terrain.waterLevel);
     this.surface = forestFloor(
       hm,
       config.terrain.waterLevel,
       randomStream(seed, "ground"),
     );
     this.thickets = new Thickets(this, randomStream(seed, "thickets"));
+    this.knolls = addKnolls(this);
+  }
+
+  /** @param {number} x @param {number} z */
+  isOutcrop(x, z) {
+    return (
+      this.outcrops[
+        Math.floor(z / 2) * Math.floor(this.hm.getXsize() / 2) + Math.floor(x / 2)
+      ] === 1
+    );
   }
 
   /**

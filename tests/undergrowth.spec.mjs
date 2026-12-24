@@ -26,7 +26,7 @@ test("shade favours bilberries, dry ground favours lingonberries, grass needs op
     ).flat();
   }
   const damp = plants(0, 255),
-    dry = plants(255, 0);
+    dry = plants(255, 0).filter((p) => p.kind < 3);
   expect(new Set(damp.map((p) => p.kind))).toEqual(new Set([0]));
   expect(new Set(dry.map((p) => p.kind))).toEqual(new Set([1, 2]));
   for (const p of [...dry, ...damp]) {
@@ -37,4 +37,33 @@ test("shade favours bilberries, dry ground favours lingonberries, grass needs op
     expect(visibility(40, p.range)).toBe(0);
     if (p.height < 0.33) expect(visibility(25, p.range)).toBe(0);
   }
+});
+
+test("open wet banks support grass above the waterline", () => {
+  const bank = { ...terrain, getY: () => 0.45 };
+  const plants = growTile(4, 4, mask, bank, course);
+  expect(plants.length).toBeGreaterThan(0);
+  expect(plants.every((p) => p.kind === 2)).toBe(true);
+  expect(growTile(4, 4, mask, { ...bank, getY: () => 0.08 }, course)).toEqual([]);
+});
+
+test("shrubs and spruce saplings respect clearings, steep slopes and height limits", () => {
+  const cover = mask.slice();
+  const forest = () =>
+    Array.from({ length: 6 }, (_, i) =>
+      growTile(4, i, cover, terrain, { isClear: (x, z, r) => r >= 1.35 && z > 8 }),
+    ).flat();
+  const trees = forest();
+  expect(new Set(trees.map((p) => species[p.kind].name))).toEqual(
+    new Set(["shrub", "spruceSapling"]),
+  );
+  expect(
+    trees.every(
+      (p) =>
+        p.z > 8 && p.height >= species[p.kind].min && p.height <= species[p.kind].max,
+    ),
+  ).toBe(true);
+  expect(forest()).toEqual(trees);
+  for (let i = 0; i < cover.length; i += 4) cover[i] = 120;
+  expect(forest()).toEqual([]);
 });

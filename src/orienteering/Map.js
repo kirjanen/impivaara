@@ -1,3 +1,4 @@
+import { outcropRings } from "./Outcrops.js";
 import { depressionTicks } from "./DepressionTicks.js";
 import { config } from "../config.js";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
@@ -5,6 +6,9 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3, Vector3 } from "@babylonjs/core/Maths/math";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+
+// Scale only the printed symbols, preserving placement clearances.
+const pointSymbolScale = 0.75;
 
 export default class Map {
   /**
@@ -64,7 +68,13 @@ export default class Map {
     for (const [x, z, big] of markers) {
       const { small, large } = config.map.rockRadius;
       ctx.beginPath();
-      ctx.arc(x * scale, size - z * scale, (big ? large : small) * scale, 0, Math.PI * 2);
+      ctx.arc(
+        x * scale,
+        size - z * scale,
+        (big ? large : small) * scale * pointSymbolScale,
+        0,
+        Math.PI * 2,
+      );
       ctx.fill();
     }
   }
@@ -111,6 +121,31 @@ export default class Map {
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, reso, reso);
 
+    // Keep outcrops beneath thickets, contours and course symbols.
+    const size = terrain.hm.getXsize();
+    const cells = terrain.outcrops;
+    ctx.fillStyle = "#cecece";
+    ctx.beginPath();
+    for (const ring of outcropRings(cells, Math.floor(size / 2))) {
+      const prev = ring[ring.length - 1];
+      ctx.moveTo(
+        ((prev.x + ring[0].x) * multi) / 2,
+        reso - ((prev.z + ring[0].z) * multi) / 2,
+      );
+      for (let i = 0; i < ring.length; i++) {
+        const p = ring[i],
+          q = ring[(i + 1) % ring.length];
+        ctx.quadraticCurveTo(
+          p.x * multi,
+          reso - p.z * multi,
+          ((p.x + q.x) * multi) / 2,
+          reso - ((p.z + q.z) * multi) / 2,
+        );
+      }
+      ctx.closePath();
+    }
+    ctx.fill();
+
     ctx.fillStyle = "#b6e6a8";
     for (const { points } of terrain.thickets.patches) {
       ctx.beginPath();
@@ -130,9 +165,9 @@ export default class Map {
       const { height, path } = paths[j];
 
       if (height > water) {
-        // Ruskeat kokeuskäyrät
+        // Käyräväli on 5 m, joten johtokäyrä piirretään 25 m välein.
         ctx.strokeStyle = "#BC5E1E"; // PMS 471
-        ctx.lineWidth = multi * 1.4; // 0.14mm
+        ctx.lineWidth = multi * 1.4 * (height % 25 === 0 ? 2.5 : 1.5);
         ctx.beginPath();
         ctx.moveTo(multi * path[0].x, reso - multi * path[0].z);
         for (let i = 1; i < path.length; i++) {
@@ -171,6 +206,19 @@ export default class Map {
       ctx.lineTo(multi * (300 * i), reso - multi * config.terrain.size);
     }
     ctx.stroke();
+
+    ctx.fillStyle = "#BC5E1E";
+    for (const { x, z } of terrain.knolls) {
+      ctx.beginPath();
+      ctx.arc(
+        x * multi,
+        reso - z * multi,
+        config.map.rockRadius.large * multi * pointSymbolScale,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
 
     // Piirä ratapainatus. Lähtö ja maali ovat samassa listassa.
     const controls = course.controls;

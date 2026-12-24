@@ -29,10 +29,25 @@ export async function loadForest(scene, terrain, course) {
       offset: stand.offset,
       minScale: stand.minScale,
       maxScale: stand.maxScale,
-      maxDistance: 160,
+      maxDistance: config.forest.smallTreeDistance,
       count: small,
       dense: true,
     });
+    const top = spec.mesh.getBoundingInfo().boundingBox.maximum.y;
+    const limit = top * sizes.maxScale * config.forest.smallTreeHeightRatio;
+    for (const tree of mature) {
+      const scale = tree.mesh.scaling.y;
+      // Sink shorter pines to leave a short trunk below the crown.
+      const depth =
+        spec.name === "pine"
+          ? (5 * (sizes.maxScale - scale)) / (sizes.maxScale - sizes.minScale)
+          : 0;
+      tree.mesh.position.y -= depth * scale;
+      if ((top - depth) * scale < limit)
+        tree.distance = Math.min(tree.distance, config.forest.smallTreeDistance);
+    }
+    if (spec.name === "pine")
+      for (const { mesh } of young) mesh.position.y -= 5 * mesh.scaling.y;
     return [...mature, ...young];
   }
   const [pines, spruces] = await Promise.all([
@@ -58,14 +73,5 @@ export async function loadForest(scene, terrain, course) {
       { density: 6, minScale: 1.05, maxScale: 1.6, offset: -0.55 },
     ),
   ]);
-  // The lowest branches start at 5.3 model units. Leave a short trunk on small pines.
-  for (const { mesh } of pines) {
-    const scale = mesh.scaling.y;
-    const growth = Math.max(
-      0,
-      (scale - sizes.minScale) / (sizes.maxScale - sizes.minScale),
-    );
-    mesh.position.y -= 5 * (1 - growth) * scale;
-  }
   return [...pines, ...spruces];
 }

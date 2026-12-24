@@ -5,6 +5,8 @@ export const species = [
   { name: "bilberry", min: 0.225, max: 0.6 },
   { name: "lingonberry", min: 0.15, max: 0.375 },
   { name: "grass", min: 0.15, max: 0.6 },
+  { name: "shrub", min: 0.65, max: 1.25 },
+  { name: "spruceSapling", min: 0.55, max: 1.65 },
 ];
 
 /** @param {number} seed */
@@ -29,20 +31,31 @@ export function growTile(tx, tz, mask, terrain, course) {
       patch = mask[index + 3] / 255;
     const moisture = 1 - mask[index + 1] / 255 + 0.35 * (0.5 - patch);
     if (random() < 0.1 + 0.45 * patch || mask[index] > 146) continue;
+    const shore = terrain.getY(cx, cz) - config.terrain.waterLevel;
     const kind =
-      random() < 0.32 * (1 - shade)
+      shore > 0 && shore < 0.85 && shade < 0.35
         ? 2
-        : moisture + 0.3 * shade + 0.25 * (random() - 0.5) > 0.52
-          ? 0
-          : 1;
+        : random() < 0.32 * (1 - shade)
+          ? 2
+          : moisture + 0.3 * shade + 0.25 * (random() - 0.5) > 0.52
+            ? 0
+            : 1;
     const { min, max } = species[kind];
     const radius = 0.65 + random() * 1.7;
+    // Stretch each patch along its own axis and taper growth at the edges.
+    const axis = random() * Math.PI,
+      ux = Math.cos(axis),
+      uz = Math.sin(axis);
+    const width = 0.45 + random() * 0.45;
     const count = Math.floor(9 + radius * (kind === 2 ? 5 : 12));
     for (let j = 0; j < count; j++) {
       const angle = random() * Math.PI * 2;
-      const r = radius * Math.sqrt(random());
-      const x = cx + Math.cos(angle) * r,
-        z = cz + Math.sin(angle) * r;
+      const edge = Math.sqrt(random());
+      const along = radius * edge * Math.cos(angle);
+      const across =
+        radius * edge * width * Math.sin(angle) + 0.22 * along * Math.sin(3 * along);
+      const x = cx + ux * along - uz * across,
+        z = cz + uz * along + ux * across;
       if (x < 0 || z < 0 || x > size - 1 || z > size - 1) continue;
       const k = 4 * (Math.floor(z) * size + Math.floor(x));
       const y = terrain.getY(x, z);
@@ -53,7 +66,8 @@ export function growTile(tx, tz, mask, terrain, course) {
         !course.isClear(x, z, 0.3)
       )
         continue;
-      const height = min + random() * (max - min);
+      const vigour = 0.7 * random() + 0.3 * (1 - edge * edge);
+      const height = min + vigour * (max - min);
       const yaw = random() * Math.PI * 2;
       const range =
         height >= (kind === 2 ? 0.33 : 0.495) && random() < 0.42 ? 40 : 16 + 9 * random();
@@ -68,6 +82,44 @@ export function growTile(tx, tz, mask, terrain, course) {
         sin: Math.sin(yaw),
       });
     }
+  }
+
+  // Separate seed keeps the low ground cover unchanged.
+  const woody = generator(Math.imul(tx + 17, 83492791) ^ Math.imul(tz + 3, 2654435761));
+  const ax = (tx + woody()) * tileSize,
+    az = (tz + woody()) * tileSize;
+  const count = 1 + Math.floor(woody() * 4);
+  const preference = woody();
+  for (let i = 0; i < count; i++) {
+    const angle = woody() * 2 * Math.PI,
+      radius = i === 0 ? 0 : 0.85 + woody() * 2.2;
+    const x = ax + radius * Math.cos(angle),
+      z = az + radius * Math.sin(angle);
+    if (x < 0 || z < 0 || x > size - 1 || z > size - 1) continue;
+    const k = 4 * (Math.floor(z) * size + Math.floor(x));
+    const y = terrain.getY(x, z);
+    if (
+      y <= config.terrain.waterLevel + 0.55 ||
+      mask[k] > 110 ||
+      mask[k + 2] > 210 ||
+      !course.isClear(x, z, 1.35)
+    )
+      continue;
+    if (woody() < 0.12 + (0.55 * mask[k + 3]) / 255) continue;
+    const kind =
+      preference < 0.24 + (0.52 * mask[k + 2]) / 255 + (0.24 * mask[k + 1]) / 255 ? 4 : 3;
+    const { min, max } = species[kind];
+    const yaw = woody() * Math.PI * 2;
+    plants.push({
+      x,
+      y,
+      z,
+      kind,
+      height: min + woody() * (max - min),
+      range: 40,
+      cos: Math.cos(yaw),
+      sin: Math.sin(yaw),
+    });
   }
   return plants;
 }

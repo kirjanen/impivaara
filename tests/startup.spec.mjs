@@ -203,12 +203,18 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       );
     });
     expect(singleBoulders).toBe(true);
-    const layout = await page.evaluate(({ game, terrain, map, rocks }) => {
+    const layout = await page.evaluate(({ game, terrain, map, rocks, forest }) => {
       const { instances, course, map: paper } = window.__impivaara;
       const ctx = paper.paperTexture.getContext();
       const pixels = ctx.getImageData(0, 0, map.resolution, map.resolution).data;
       const scale = map.resolution / terrain.size;
+      const hills = window.__impivaara.terrain.knolls;
       const result = {
+        knolls: hills.length,
+        brown: hills.filter(({ x, z }) => {
+          const i = 4 * ((map.resolution - z * scale) * map.resolution + x * scale);
+          return pixels[i] === 188 && pixels[i + 1] === 94 && pixels[i + 2] === 30;
+        }).length,
         young: 0,
         green: 0,
         fraction: window.__impivaara.terrain.thickets.fraction,
@@ -220,7 +226,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
         overlaps: 0,
         flags: 0,
       };
-      for (const { mesh } of instances) {
+      for (const { mesh, distance } of instances) {
         const { x, z } = mesh.position;
         if (mesh.name.startsWith("spruce") || mesh.name.startsWith("pine")) {
           if (
@@ -254,6 +260,10 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
               : 0;
           if (Math.abs(depth - expectedDepth) > 0.0001)
             throw new Error("Unexpected tree planting depth");
+          const top = mesh.sourceMesh.getBoundingInfo().boundingBox.maximum.y;
+          const small = (top - depth) * treeScale < top * 4 * forest.smallTreeHeightRatio;
+          if (small !== distance <= forest.smallTreeDistance)
+            throw new Error("Unexpected tree draw distance");
           const budget = mesh.name.startsWith("pine") ? 242 : 566;
           if (
             denseSpruce
@@ -334,6 +344,8 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       }
       return { ...result, count: course.controls.length };
     }, config);
+    expect(layout.knolls).toBe(config.terrain.knolls);
+    expect(layout.brown).toBeGreaterThan(layout.knolls * 0.9);
     expect(layout.fraction).toBeGreaterThan(0);
     expect(layout.young).toBe(
       2 *

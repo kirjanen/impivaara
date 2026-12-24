@@ -1,6 +1,15 @@
+import { addKnolls } from "../src/terrain/Knolls.js";
+import { rockExposure } from "../src/terrain/RockExposure.js";
+import { outcropRings } from "../src/orienteering/Outcrops.js";
 import { forestFloor, surfaceHeight } from "../src/terrain/Surface.js";
 import { test, expect } from "@playwright/test";
-import { groundMask, groundDetails } from "../src/terrain/GroundCover.js";
+import {
+  outcropCells,
+  lichenTexture,
+  addSpruceShade,
+  groundMask,
+  groundDetails,
+} from "../src/terrain/GroundCover.js";
 
 test("ground distinguishes ridges, depressions, slopes and spruce shade", () => {
   const w = 64;
@@ -16,7 +25,8 @@ test("ground distinguishes ridges, depressions, slopes and spruce shade", () => 
   const tree = (name, x, z) => ({
     mesh: { name, position: { x, z }, scaling: { x: 2 } },
   });
-  const mask = groundMask(hm, [tree("spruce1", 34, 14), tree("pine1", 14, 34)]);
+  const mask = groundMask(hm);
+  addSpruceShade(mask, w, [tree("spruce1", 34, 14), tree("pine1", 14, 34)]);
   const channel = (x, z, c) => mask[4 * at(x, z) + c];
   expect(channel(17, 17, 1)).toBeGreaterThan(200);
   expect(channel(43, 43, 1)).toBeLessThan(30);
@@ -51,4 +61,87 @@ test("small terrain features leave contours and all shoreline cells intact", () 
   expect(surfaceHeight(surface, 41.5, 36)).toBeCloseTo(
     (surface.get(41, 36) + surface.get(42, 36)) / 2,
   );
+});
+
+test("lichen pattern is repeatable and contains both stems and pale tips", () => {
+  const tile = lichenTexture();
+  expect(tile.length).toBe(512 * 512);
+  const copy = lichenTexture();
+  expect(tile.every((v, i) => copy[i] === v)).toBe(true);
+  expect(tile.some((v) => v > 220)).toBe(true);
+  expect(tile.some((v) => v < 40)).toBe(true);
+});
+
+test("map shows exposed slopes and lichen ridges, skipping water and isolated flecks", () => {
+  const cover = new Uint8Array(4 * 4 * 4).fill(128);
+  const heights = new Float32Array(16).fill(5);
+  for (const i of [0, 1, 4, 5, 8, 9, 12, 13, 15]) cover[4 * i] = 230;
+  for (const i of [2, 3, 6]) cover[4 * i + 1] = 240;
+  heights[8] = heights[9] = 0;
+  expect([...outcropCells(cover, heights, 4, 0)]).toEqual([1, 1, 0, 0]);
+});
+
+test("outcrops omit four-metre patches and round larger boundaries", () => {
+  expect(outcropRings(new Uint8Array(4).fill(1), 2)).toEqual([]);
+  const rings = outcropRings(new Uint8Array(9).fill(1), 3);
+  expect(rings).toHaveLength(1);
+  expect(rings[0].some((p) => !Number.isInteger(p.x))).toBe(true);
+});
+test("open ground inside a rock area keeps the opposite winding", () => {
+  const cells = new Uint8Array(100).fill(1);
+  for (let z = 3; z < 7; z++) cells.fill(0, z * 10 + 3, z * 10 + 7);
+  const rings = outcropRings(cells, 10);
+  expect(rings).toHaveLength(2);
+  const areas = rings.map((ring) =>
+    ring.reduce((sum, p, i) => {
+      const q = ring[(i + 1) % ring.length];
+      return sum + p.x * q.z - p.z * q.x;
+    }, 0),
+  );
+  expect(areas[0] * areas[1]).toBeLessThan(0);
+});
+
+test("half the outcrops remain, favouring higher and steeper ground", () => {
+  const cover = new Uint8Array(64).fill(128);
+  const h = [];
+  for (let i = 0; i < 16; i++) {
+    h.push(i < 8 ? 5 : 30);
+    cover[4 * i] = i % 4 < 2 ? 150 : 230;
+  }
+  const hm = { h, getMax: () => 30, getXsize: () => 4 };
+  expect([...rockExposure(cover, hm, 0)]).toEqual([0, 0, 1, 1]);
+  h.fill(30);
+  expect([...rockExposure(cover, hm, 0)]).toEqual([0, 1, 0, 1]);
+  h.fill(0);
+  expect([...rockExposure(cover, hm, 0)]).toEqual([0, 0, 0, 0]);
+});
+
+test("mapped knolls raise only the dry walking surface and repeat by seed", () => {
+  const make = () => {
+    const width = 256;
+    const h = Array(width * width).fill(10);
+    const hm = {
+      getXsize: () => width,
+      getZsize: () => width,
+      get: (x, z) => (x < 48 ? 0 : 10),
+    };
+    const surface = { ...hm, h, get: (x, z) => h[z * width + x] };
+    const points = addKnolls({
+      seed: "test",
+      hm,
+      surface,
+      thickets: { contains: () => false },
+      isOutcrop: (x, z) => z < 48,
+    });
+    return { surface, points };
+  };
+  const { surface, points } = make();
+  expect(points.length).toBeGreaterThan(0);
+  expect(points).toEqual(make().points);
+  for (const { x, z } of points) {
+    expect(x >= 54 && z >= 54).toBe(true);
+    const rise = surfaceHeight(surface, x, z) - 10;
+    expect(rise >= 1.5 && rise <= 2.5).toBe(true);
+    expect(surfaceHeight(surface, x + 6, z)).toBe(10);
+  }
 });

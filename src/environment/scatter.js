@@ -7,8 +7,17 @@ import { config } from "../config.js";
  * @param {number} radius
  * @param {()=>number} random
  * @param {number} minHeight
- * @param {boolean} [dense] */
-function landPosition(terrain, course, radius, random, minHeight, dense) {
+ * @param {boolean|undefined} dense
+ * @param {number} [markerRadius] */
+function landPosition(
+  terrain,
+  course,
+  radius,
+  random,
+  minHeight,
+  dense,
+  markerRadius = 0,
+) {
   const { size, waterLevel } = config.terrain;
   for (let attempt = 0; attempt < 10000; attempt++) {
     const x = size * random(),
@@ -17,7 +26,15 @@ function landPosition(terrain, course, radius, random, minHeight, dense) {
     if (
       y > waterLevel + minHeight &&
       course.isClear(x, z, radius) &&
-      (dense === undefined || terrain.thickets.contains(x, z) === dense)
+      (!markerRadius ||
+        terrain.knolls.every(
+          (p) =>
+            (p.x - x) ** 2 + (p.z - z) ** 2 >
+            (markerRadius + config.map.rockRadius.large) ** 2,
+        )) &&
+      (dense === undefined ||
+        (terrain.thickets.contains(x, z) === dense &&
+          (!terrain.isOutcrop(x, z) || random() < config.forest.outcropTreeDensity)))
     )
       return new Vector3(x, y, z);
   }
@@ -27,7 +44,7 @@ function landPosition(terrain, course, radius, random, minHeight, dense) {
  * @param {import("@babylonjs/core").Scene} scene
  * @param {import("../terrain/Terrain.js").default} terrain
  * @param {import("../orienteering/Course.js").default} course
- * @param {{mesh:string | import("@babylonjs/core").Mesh,name:string,count:number,offset:number,distance:number,maxDistance?:number,minScale?:number,maxScale?:number,minHeight?:number,dense?:boolean}} spec
+ * @param {{mesh:string | import("@babylonjs/core").Mesh,name:string,count:number,offset:number,distance:number,maxDistance?:number,minScale?:number,maxScale?:number,minHeight?:number,dense?:boolean,markerRadius?:number}} spec
  */
 export async function scatter(scene, terrain, course, spec) {
   const source =
@@ -55,6 +72,7 @@ export async function scatter(scene, terrain, course, spec) {
       random,
       spec.minHeight ?? config.terrain.minLandHeight,
       spec.dense,
+      spec.markerRadius,
     );
     mesh.position.y += spec.offset * scale;
     const distance = Math.min(2 * spec.distance * scale, spec.maxDistance ?? Infinity);
