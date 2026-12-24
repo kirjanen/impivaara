@@ -26,7 +26,11 @@ export function addKnolls(terrain) {
     for (let j = -6; j <= 6 && suitable; j++)
       for (let i = -6; i <= 6; i++) {
         if (i * i + j * j > 36) continue;
-        if (terrain.isOutcrop(x + i, z + j) || Math.abs(hm.get(x + i, z + j) - y) > 1.2) {
+        if (
+          terrain.wetlandAt(x + i, z + j) ||
+          terrain.isOutcrop(x + i, z + j) ||
+          Math.abs(hm.get(x + i, z + j) - y) > 1.2
+        ) {
           suitable = false;
           break;
         }

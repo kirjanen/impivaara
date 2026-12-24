@@ -1,3 +1,5 @@
+import { mossTexture } from "../src/terrain/Moss.js";
+import { wetlands } from "../src/terrain/Wetlands.js";
 import { addKnolls } from "../src/terrain/Knolls.js";
 import { rockExposure } from "../src/terrain/RockExposure.js";
 import { outcropRings } from "../src/orienteering/Outcrops.js";
@@ -132,6 +134,7 @@ test("mapped knolls raise only the dry walking surface and repeat by seed", () =
       surface,
       thickets: { contains: () => false },
       isOutcrop: (x, z) => z < 48,
+      wetlandAt: () => 0,
     });
     return { surface, points };
   };
@@ -144,4 +147,44 @@ test("mapped knolls raise only the dry walking surface and repeat by seed", () =
     expect(rise >= 1.5 && rise <= 2.5).toBe(true);
     expect(surfaceHeight(surface, x + 6, z)).toBe(10);
   }
+});
+
+test("moss texture repeats with opaque dark cushions and green tips", () => {
+  const tile = mossTexture(),
+    copy = mossTexture();
+  expect(tile.length).toBe(512 * 512 * 4);
+  expect(tile.every((v, i) => copy[i] === v && (i % 4 !== 3 || v === 255))).toBe(true);
+  const green = tile.filter((_, i) => i % 4 === 1);
+  expect(green.some((v) => v < 60)).toBe(true);
+  expect(green.some((v) => v > 175)).toBe(true);
+});
+test("low flat ground becomes progressively wetter, avoiding water, slopes and rock", () => {
+  function sample(y, slope = 0, rock = 0) {
+    const hm = { getXsize: () => 64, getMax: () => 50, get: (x) => y + (x - 33) * slope };
+    const outcrops = new Uint8Array(32 * 32);
+    outcrops[16 * 32 + 16] = rock;
+    return wetlands({ hm, outcrops, thickets: { contains: () => false } }, 0)[
+      16 * 32 + 16
+    ];
+  }
+  expect([0, 2, 8, 11, 22].map((y) => sample(y))).toEqual([0, 3, 2, 1, 0]);
+  expect(sample(6, 0.35)).toBe(0);
+  expect(sample(2, 0, 1)).toBe(0);
+});
+
+test("reclassify only the inner wetland zones on a gentle slope", () => {
+  const hm = {
+    getXsize: () => 128,
+    getMax: () => 50,
+    get: (x, z) => 1 + 0.075 * x + 0.022 * z,
+  };
+  const cells = wetlands(
+    { hm, outcrops: new Uint8Array(64 * 64), thickets: { contains: () => false } },
+    0,
+  );
+  const count = (type) => cells.filter((v) => v === type).length;
+  // The original slope had 917 damp, 980 bog and 676 open cells.
+  expect(count(0)).toBe(4096 - 917 - 980 - 676);
+  expect(count(3)).toBe(676 / 2);
+  expect(count(1)).toBe(917 + Math.floor(980 * 0.15));
 });

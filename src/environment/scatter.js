@@ -1,3 +1,4 @@
+import { bog, openBog } from "../terrain/Wetlands.js";
 import { randomStream } from "../seeds.js";
 import { Axis, Space, Vector3 } from "@babylonjs/core/Maths/math";
 import { loadModel } from "../assets/ModelLoader.js";
@@ -34,6 +35,8 @@ function landPosition(
         )) &&
       (dense === undefined ||
         (terrain.thickets.contains(x, z) === dense &&
+          terrain.wetlandAt(x, z) !== openBog &&
+          (terrain.wetlandAt(x, z) !== bog || random() < 0.35) &&
           (!terrain.isOutcrop(x, z) || random() < config.forest.outcropTreeDensity)))
     )
       return new Vector3(x, y, z);

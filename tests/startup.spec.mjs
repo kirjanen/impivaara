@@ -132,7 +132,9 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       const game = window.__impivaara;
       return {
         webgl: game.engine.webGLVersion >= 1,
-        terrain: game.ribbon.getTotalVertices() > 0,
+        terrain:
+          game.ribbon.getTotalVertices() > 0 &&
+          game.ribbon.material.diffuseTexture.isReady(),
         map: game.map.mesh.material.diffuseTexture.isReady(),
         course: game.course.controls.length > 1,
         models:
@@ -209,6 +211,15 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       const pixels = ctx.getImageData(0, 0, map.resolution, map.resolution).data;
       const scale = map.resolution / terrain.size;
       const hills = window.__impivaara.terrain.knolls;
+      let marshLines = false,
+        openGround = false;
+      for (let i = 0; i < pixels.length && !(marshLines && openGround); i += 4 * 4) {
+        if (pixels[i] === 36 && pixels[i + 1] === 154 && pixels[i + 2] === 207)
+          marshLines = true;
+        if (pixels[i] === 255 && pixels[i + 1] === 225 && pixels[i + 2] === 154)
+          openGround = true;
+      }
+      if (!marshLines || !openGround) throw new Error("Missing wetland markings");
       const result = {
         knolls: hills.length,
         brown: hills.filter(({ x, z }) => {
@@ -235,6 +246,8 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
             mesh.material.needAlphaBlending()
           )
             throw new Error("Conifers must cut out transparent gaps between needles");
+          if (window.__impivaara.terrain.wetlandAt(x, z) === 3)
+            throw new Error("Tree inside open bog");
           const treeScale = mesh.scaling.y;
           const dense = window.__impivaara.terrain.thickets.contains(x, z);
           if (dense) {
@@ -396,7 +409,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     const { small, large } = config.map.rockRadius;
     expect(symbols).toEqual(
       [0, 0, small, small, large, large].map((r) =>
-        Math.round((2 * r * config.map.resolution) / config.terrain.size),
+        Math.round((2 * r * 0.75 * config.map.resolution) / config.terrain.size),
       ),
     );
     const pace = page.locator("#race-times strong").last();
@@ -736,12 +749,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await expect(results.locator("#race-summary dd").last()).toHaveText("10 m");
     await results.locator("form button").click();
     await checkRoute("Keskeytyskohta");
-    for (const asset of [
-      "/mesh/lippu2.babylon",
-      "/sammal.jpeg",
-      "/nurmi7.jpg",
-      "/10922-normal.jpg",
-    ]) {
+    for (const asset of ["/mesh/lippu2.babylon", "/nurmi7.jpg", "/10922-normal.jpg"]) {
       expect(loaded.has(asset), "Missing asset: " + asset).toBe(true);
     }
   } finally {

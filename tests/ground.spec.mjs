@@ -1,3 +1,4 @@
+import { damp, bog, openBog } from "../src/terrain/Wetlands.js";
 import { test, expect } from "@playwright/test";
 import { GroundMovement } from "../src/player/GroundMovement.js";
 import { mainland } from "../src/terrain/Mainland.js";
@@ -85,4 +86,65 @@ test("Only uphill movement slows, capped at 40% and multiplied by fatigue", () =
     ground.move(p);
     expect(p.z).toBeCloseTo(1);
   }
+});
+
+test("thickets override outcrops and neither modifies swimming", () => {
+  for (const [green, rock, level, expected] of [
+    [true, false, 0, 0.7],
+    [false, true, 0, 1.2],
+    [true, true, 0, 0.7],
+    [false, false, 0, 1],
+    [true, true, 5, 0.1],
+    [false, true, 5, 0.1],
+  ]) {
+    const hm = strip([2, 2, 2]);
+    const ground = new GroundMovement(hm, { x: 0, z: 0 }, level, hm, {
+      thickets: { contains: () => green },
+      wetlandAt: () => 0,
+      isOutcrop: () => rock,
+    });
+    const p = { x: 1, z: 0 };
+    ground.move(p);
+    expect(p.x).toBeCloseTo(expected);
+  }
+});
+test("surface speed changes within a single movement and combines with uphill and fatigue", () => {
+  const hm = strip([2, 2.2, 2.4]);
+  const ground = new GroundMovement(hm, { x: 0, z: 0 }, 0, hm, {
+    thickets: { contains: (x) => x < 0.25 },
+    wetlandAt: () => 0,
+    isOutcrop: () => true,
+  });
+  const p = { x: 2, z: 0 };
+  ground.move(p, 0.5);
+  expect(p.x).toBeCloseTo((0.8 * (0.7 + 1.2)) / 2);
+});
+
+test("bogs slow running and damp ground keeps normal speed", () => {
+  const hm = strip([2, 2, 2]);
+  for (const [type, expected] of [
+    [damp, 1],
+    [bog, 0.7],
+    [openBog, 0.4],
+  ]) {
+    const ground = new GroundMovement(hm, { x: 0, z: 0 }, 0, hm, {
+      wetlandAt: () => type,
+      thickets: { contains: () => false },
+      isOutcrop: () => false,
+    });
+    const p = { x: 1, z: 0 };
+    ground.move(p);
+    expect(p.x).toBeCloseTo(expected);
+  }
+});
+test("crossing into open bog slows the remaining steps", () => {
+  const hm = strip([2, 2, 2]);
+  const ground = new GroundMovement(hm, { x: 0, z: 0 }, 0, hm, {
+    wetlandAt: (x) => (x < 0.5 ? damp : openBog),
+    thickets: { contains: () => false },
+    isOutcrop: () => false,
+  });
+  const p = { x: 1, z: 0 };
+  ground.move(p);
+  expect(p.x).toBeCloseTo(0.7);
 });

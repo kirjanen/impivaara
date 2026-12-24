@@ -1,5 +1,6 @@
 import { config } from "../config.js";
 
+import { bog, openBog } from "../terrain/Wetlands.js";
 import { surfaceHeight } from "../terrain/Surface.js";
 
 export class GroundMovement {
@@ -7,8 +8,10 @@ export class GroundMovement {
   immersion = 0;
   /** @param {import("../terrain/HeightMap.js").default} hm
    * @param {{x:number,z:number}} start
-   * @param {import("../terrain/HeightMap.js").default} slopes Terrain without small hummocks. */
-  constructor(hm, start, waterLevel = config.terrain.waterLevel, slopes = hm) {
+   * @param {import("../terrain/HeightMap.js").default} slopes Terrain without small hummocks.
+   * @param {Pick<import("../terrain/Terrain.js").default,"thickets"|"isOutcrop"|"wetlandAt">} [terrain] */
+  constructor(hm, start, waterLevel = config.terrain.waterLevel, slopes = hm, terrain) {
+    this.terrain = terrain;
     this.slopes = slopes;
     this.hm = hm;
     this.waterLevel = waterLevel;
@@ -38,6 +41,12 @@ export class GroundMovement {
       const depth = Math.max(0, this.waterLevel - bottom);
       let factor = 1 - (1 - swimSpeedRatio) * Math.min(1, depth / swimDepth);
       if (depth === 0) {
+        const wetland = this.terrain?.wetlandAt(this.x, this.z);
+        // Green thickets are drawn on top of grey outcrops.
+        if (wetland === openBog) factor *= 0.4;
+        else if (wetland === bog || this.terrain?.thickets.contains(this.x, this.z))
+          factor *= 0.7;
+        else if (this.terrain?.isOutcrop(this.x, this.z)) factor *= 1.2;
         const nextX = Math.max(0, Math.min(maxX, this.x + dx / steps));
         const nextZ = Math.max(0, Math.min(maxZ, this.z + dz / steps));
         const run = Math.hypot(nextX - this.x, nextZ - this.z);

@@ -1,3 +1,4 @@
+import { mossTexture } from "./Moss.js";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -26,14 +27,14 @@ class GroundCover extends MaterialPluginBase {
   }
   /** @param {string[]} samplers */
   getSamplers(samplers) {
-    samplers.push("groundMask", "groundDetails", "lichenPattern", "rockExposure");
+    samplers.push("groundMask", "groundDetails", "lichenPattern", "surfaceZones");
   }
   /** @param {import("@babylonjs/core").UniformBuffer} buffer */
   bindForSubMesh(buffer) {
     buffer.setTexture("groundMask", this.mask);
     buffer.setTexture("groundDetails", this.details);
     buffer.setTexture("lichenPattern", this.lichen);
-    buffer.setTexture("rockExposure", this.exposure);
+    buffer.setTexture("surfaceZones", this.exposure);
   }
   /** @param {string} type */
   getCustomCode(type) {
@@ -43,7 +44,7 @@ class GroundCover extends MaterialPluginBase {
         uniform sampler2D groundMask;
         uniform sampler2D groundDetails;
         uniform sampler2D lichenPattern;
-        uniform sampler2D rockExposure;`,
+        uniform sampler2D surfaceZones;`,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
         vec2 groundXZ=vPositionW.xz;
         vec4 site=texture2D(groundMask,(groundXZ+0.5)/${config.terrain.size.toFixed(1)});
@@ -52,14 +53,14 @@ class GroundCover extends MaterialPluginBase {
         vec4 grain=texture2D(groundDetails,(groundXZ+drift)/3.7);
         float variation=(patches.a-0.5)*0.45+(grain.a-0.5)*0.25+(site.a-0.5)*0.6;
         float ridge=site.g+variation*0.55;
-        float rockMask=texture2D(rockExposure,(groundXZ+drift)/${config.terrain.size.toFixed(1)}).r;
-        float exposed=smoothstep(0.18,0.82,rockMask+(grain.a-0.5)*0.25);
+        vec2 zones=texture2D(surfaceZones,(groundXZ+drift)/${config.terrain.size.toFixed(1)}).rg;
+        float exposed=smoothstep(0.18,0.82,zones.r+(grain.a-0.5)*0.25);
         float wet=1.0-smoothstep(0.05,1.25,vPositionW.y-(${config.terrain.waterLevel.toFixed(2)})+variation*0.6);
         float stone=smoothstep(${rockSlope}-0.13,${rockSlope}+0.13,site.r+variation*0.35);
         float spruce=smoothstep(0.08,0.95,site.b+variation*0.24);
         float mossAmount=1.0-smoothstep(0.32,0.7,site.g+variation);
         float mossDetail=dot(baseColor.rgb,vec3(0.25,0.6,0.15));
-        vec3 moss=vec3(0.068,0.109,0.038)*(0.29+1.9*mossDetail)*(0.65+grain.b);
+        vec3 moss=baseColor.rgb*vec3(0.24,0.29,0.20)*(0.65+grain.b);
         vec3 soil=vec3(0.087,0.054,0.033)*(0.34+grain.b*1.35);
         vec3 heath=mix(soil,vec3(0.19,0.122,0.053),grain.r);
         float tips=texture2D(lichenPattern,(groundXZ+drift*0.45)/2.65).r;
@@ -70,6 +71,12 @@ class GroundCover extends MaterialPluginBase {
         cover=mix(cover,lichen,exposed*smoothstep(${lichenRidge}-0.145,${lichenRidge}+0.145,ridge));
         cover=mix(cover,0.55*heath,spruce);
         cover=mix(cover,bedrock,stone*exposed);
+        float mire=smoothstep(0.05,0.55,zones.g);
+        float sedge=smoothstep(0.52,0.98,zones.g);
+        float hummock=smoothstep(0.27,0.68,patches.a+0.38*(grain.b-0.5));
+        vec3 peat=vec3(0.048,0.033,0.021)*(0.55+grain.b);
+        vec3 sphagnum=mix(vec3(0.112,0.126,0.045),vec3(0.205,0.146,0.062),sedge)*(0.42+1.65*mossDetail);
+        cover=mix(cover,mix(peat,sphagnum,hummock),mire);
         vec3 silt=mix(soil*0.58,bedrock*0.72,stone*exposed);
         vec3 bank=mix(silt,heath*0.78,smoothstep(0.35,0.94,1.0-wet));
         baseColor.rgb=mix(cover,bank,wet)*(0.88+0.24*patches.a);
@@ -79,12 +86,12 @@ class GroundCover extends MaterialPluginBase {
 }
 /** @param {import("@babylonjs/core").Scene} scene
  * @param {import("./HeightMap.js").default} hm
- * @param {Uint8Array} cover @param {Uint8Array} outcrops */
-export default function createTerrainMaterial(scene, hm, cover, outcrops) {
+ * @param {Uint8Array} cover @param {Uint8Array} outcrops @param {Uint8Array} wetlands */
+export default function createTerrainMaterial(scene, hm, cover, outcrops, wetlands) {
   const material = new StandardMaterial("forestFloor", scene);
-  const moss = new Texture("./sammal.jpeg", scene);
-  moss.wrapU = moss.wrapV = Texture.MIRROR_ADDRESSMODE;
-  moss.uScale = moss.vScale = 160;
+  const moss = RawTexture.CreateRGBATexture(mossTexture(), 512, 512, scene, true, false);
+  moss.wrapU = moss.wrapV = Texture.WRAP_ADDRESSMODE;
+  moss.uScale = moss.vScale = 480;
   material.diffuseTexture = moss;
   const bump = new Texture("./nurmi7.jpg", scene);
   bump.uScale = bump.vScale = 128;
@@ -109,8 +116,15 @@ export default function createTerrainMaterial(scene, hm, cover, outcrops) {
     false,
   );
   details.wrapU = details.wrapV = Texture.WRAP_ADDRESSMODE;
-  const exposure = RawTexture.CreateLuminanceTexture(
-    outcrops.map((cell) => cell * 255),
+  // Share one texture lookup for bedrock and all three wetland classes.
+  const zones = new Uint8Array(outcrops.length * 4);
+  for (let i = 0; i < outcrops.length; i++) {
+    zones[4 * i] = 255 * outcrops[i];
+    zones[4 * i + 1] = 85 * wetlands[i];
+    zones[4 * i + 3] = 255;
+  }
+  const exposure = RawTexture.CreateRGBATexture(
+    zones,
     hm.getXsize() / 2,
     hm.getZsize() / 2,
     scene,

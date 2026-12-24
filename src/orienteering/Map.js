@@ -1,5 +1,6 @@
+import { damp, bog, openBog } from "../terrain/Wetlands.js";
 import { outcropRings } from "./Outcrops.js";
-import { depressionTicks } from "./DepressionTicks.js";
+import { depressionTicks, isShortRing } from "./DepressionTicks.js";
 import { config } from "../config.js";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -123,29 +124,56 @@ export default class Map {
 
     // Keep outcrops beneath thickets, contours and course symbols.
     const size = terrain.hm.getXsize();
-    const cells = terrain.outcrops;
-    ctx.fillStyle = "#cecece";
-    ctx.beginPath();
-    for (const ring of outcropRings(cells, Math.floor(size / 2))) {
-      const prev = ring[ring.length - 1];
-      ctx.moveTo(
-        ((prev.x + ring[0].x) * multi) / 2,
-        reso - ((prev.z + ring[0].z) * multi) / 2,
-      );
-      for (let i = 0; i < ring.length; i++) {
-        const p = ring[i],
-          q = ring[(i + 1) % ring.length];
-        ctx.quadraticCurveTo(
-          p.x * multi,
-          reso - p.z * multi,
-          ((p.x + q.x) * multi) / 2,
-          reso - ((p.z + q.z) * multi) / 2,
+    /** @param {Uint8Array} cells */
+    function traceArea(cells) {
+      ctx.beginPath();
+      for (const ring of outcropRings(cells, Math.floor(size / 2))) {
+        const prev = ring[ring.length - 1];
+        ctx.moveTo(
+          ((prev.x + ring[0].x) * multi) / 2,
+          reso - ((prev.z + ring[0].z) * multi) / 2,
         );
+        for (let i = 0; i < ring.length; i++) {
+          const p = ring[i],
+            q = ring[(i + 1) % ring.length];
+          ctx.quadraticCurveTo(
+            p.x * multi,
+            reso - p.z * multi,
+            ((p.x + q.x) * multi) / 2,
+            reso - ((p.z + q.z) * multi) / 2,
+          );
+        }
+        ctx.closePath();
       }
-      ctx.closePath();
     }
+
+    ctx.fillStyle = "#cecece";
+    traceArea(terrain.outcrops);
     ctx.fill();
 
+    // Offset alternating damp-ground rows by half a dash cycle.
+    for (const type of [damp, bog, openBog]) {
+      ctx.save();
+      traceArea(terrain.wetlands.map((cell) => Number(cell === type)));
+      if (type === openBog) {
+        ctx.fillStyle = "#ffe19a";
+        ctx.fill();
+      }
+      ctx.clip();
+      ctx.strokeStyle = "#249acf";
+      ctx.lineWidth = 1.35 * multi;
+      const dash = 10 * multi,
+        gap = 4 * multi;
+      if (type === damp) ctx.setLineDash([dash, gap]);
+      ctx.beginPath();
+      for (let row = 3; row < size; row += 6) {
+        const stagger = type === damp && (row - 3) % 12 !== 0;
+        ctx.moveTo(stagger ? -(dash + gap) / 2 : 0, row * multi);
+        ctx.lineTo(reso, row * multi);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.fillStyle = "#b6e6a8";
     for (const { points } of terrain.thickets.patches) {
       ctx.beginPath();
@@ -160,11 +188,11 @@ export default class Map {
     const water = config.terrain.waterLevel;
     const paths = hm.getPaths();
 
-    // Pirretään käppyrät
     for (let j = 0; j < paths.length; j++) {
       const { height, path } = paths[j];
 
       if (height > water) {
+        if (isShortRing(path)) continue;
         // Käyräväli on 5 m, joten johtokäyrä piirretään 25 m välein.
         ctx.strokeStyle = "#BC5E1E"; // PMS 471
         ctx.lineWidth = multi * 1.4 * (height % 25 === 0 ? 2.5 : 1.5);

@@ -1,6 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { growTile, species, visibility } from "../src/environment/PlantPatches.js";
-const terrain = { hm: { getXsize: () => 64 }, getY: (x, z) => (x < 20 ? 0 : 1 + z / 20) };
+const terrain = {
+  wetlandAt: () => 0,
+  hm: { getXsize: () => 64 },
+  getY: (x, z) => (x < 20 ? 0 : 1 + z / 20),
+};
 const course = { isClear: (x, z) => Math.hypot(x - 22, z - 20) > 2 };
 const mask = new Uint8Array(64 * 64 * 4);
 
@@ -66,4 +70,10 @@ test("shrubs and spruce saplings respect clearings, steep slopes and height limi
   expect(forest()).toEqual(trees);
   for (let i = 0; i < cover.length; i += 4) cover[i] = 120;
   expect(forest()).toEqual([]);
+});
+
+test("open bogs contain sedge without saplings", () => {
+  const plants = growTile(4, 4, mask, { ...terrain, wetlandAt: () => 3 }, course);
+  expect(plants.length).toBeGreaterThan(0);
+  expect(plants.every((p) => species[p.kind].name === "sedge")).toBe(true);
 });

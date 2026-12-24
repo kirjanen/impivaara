@@ -1,3 +1,4 @@
+import { bog, openBog } from "../terrain/Wetlands.js";
 import { config } from "../config.js";
 
 export const tileSize = 8;
@@ -7,6 +8,7 @@ export const species = [
   { name: "grass", min: 0.15, max: 0.6 },
   { name: "shrub", min: 0.65, max: 1.25 },
   { name: "spruceSapling", min: 0.55, max: 1.65 },
+  { name: "sedge", min: 0.22, max: 0.68 },
 ];
 
 /** @param {number} seed */
@@ -32,14 +34,17 @@ export function growTile(tx, tz, mask, terrain, course) {
     const moisture = 1 - mask[index + 1] / 255 + 0.35 * (0.5 - patch);
     if (random() < 0.1 + 0.45 * patch || mask[index] > 146) continue;
     const shore = terrain.getY(cx, cz) - config.terrain.waterLevel;
+    const marsh = terrain.wetlandAt(cx, cz);
     const kind =
-      shore > 0 && shore < 0.85 && shade < 0.35
-        ? 2
-        : random() < 0.32 * (1 - shade)
+      marsh >= bog || (marsh && random() < 0.5)
+        ? 5
+        : shore > 0 && shore < 0.85 && shade < 0.35
           ? 2
-          : moisture + 0.3 * shade + 0.25 * (random() - 0.5) > 0.52
-            ? 0
-            : 1;
+          : random() < 0.32 * (1 - shade)
+            ? 2
+            : moisture + 0.3 * shade + 0.25 * (random() - 0.5) > 0.52
+              ? 0
+              : 1;
     const { min, max } = species[kind];
     const radius = 0.65 + random() * 1.7;
     // Stretch each patch along its own axis and taper growth at the edges.
@@ -47,7 +52,7 @@ export function growTile(tx, tz, mask, terrain, course) {
       ux = Math.cos(axis),
       uz = Math.sin(axis);
     const width = 0.45 + random() * 0.45;
-    const count = Math.floor(9 + radius * (kind === 2 ? 5 : 12));
+    const count = Math.floor(9 + radius * (kind === 2 || kind === 5 ? 5 : 12));
     for (let j = 0; j < count; j++) {
       const angle = random() * Math.PI * 2;
       const edge = Math.sqrt(random());
@@ -70,7 +75,9 @@ export function growTile(tx, tz, mask, terrain, course) {
       const height = min + vigour * (max - min);
       const yaw = random() * Math.PI * 2;
       const range =
-        height >= (kind === 2 ? 0.33 : 0.495) && random() < 0.42 ? 40 : 16 + 9 * random();
+        height >= (kind === 2 || kind === 5 ? 0.33 : 0.495) && random() < 0.42
+          ? 40
+          : 16 + 9 * random();
       plants.push({
         x,
         y,
@@ -100,6 +107,7 @@ export function growTile(tx, tz, mask, terrain, course) {
     const y = terrain.getY(x, z);
     if (
       y <= config.terrain.waterLevel + 0.55 ||
+      terrain.wetlandAt(x, z) === openBog ||
       mask[k] > 110 ||
       mask[k + 2] > 210 ||
       !course.isClear(x, z, 1.35)

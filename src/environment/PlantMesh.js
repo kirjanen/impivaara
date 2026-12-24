@@ -95,18 +95,21 @@ function drawPlant(ctx, name) {
   const random = generator(931 + name.length);
   if (name === "shrub" || name === "spruceSapling")
     return drawWoody(ctx, name === "spruceSapling", random);
-  if (name === "grass") {
+  if (name === "grass" || name === "sedge") {
+    const sedge = name === "sedge";
     for (let i = 0; i < 65; i++) {
       const x = 128 + (random() - 0.5) * 55;
-      const bend = (random() - 0.5) * 190;
+      const bend = (random() - 0.5) * (sedge ? 115 : 190);
       const y = 8 + random() * 140 + Math.abs(bend) * 0.45;
       const blade = ctx.createLinearGradient(x, 256, x + bend, y);
       blade.addColorStop(0, "#354321");
       blade.addColorStop(
         0.72,
-        ["#687339", "#969449", "#716535", "#b3a765", "#818f43"][i % 5],
+        sedge
+          ? ["#bea24e", "#9f8138", "#989341", "#b9ac58", "#857136"][i % 5]
+          : ["#687339", "#969449", "#716535", "#b3a765", "#818f43"][i % 5],
       );
-      blade.addColorStop(1, i % 4 === 0 ? "#c5ad70" : "#a8b562");
+      blade.addColorStop(1, sedge ? "#e1cc82" : i % 4 === 0 ? "#c5ad70" : "#a8b562");
       ctx.fillStyle = blade;
       ctx.beginPath();
       ctx.moveTo(x, 256);

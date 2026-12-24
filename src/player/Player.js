@@ -14,7 +14,13 @@ export default class Player {
    * @param {Vector3} target
    */
   constructor(canvas, scene, terrain, start, target) {
-    this.ground = new GroundMovement(terrain.surface, start, undefined, terrain.hm);
+    this.ground = new GroundMovement(
+      terrain.surface,
+      start,
+      undefined,
+      terrain.hm,
+      terrain,
+    );
     this.groundHeight = terrain.getY(start.x, start.z);
     this.headLight = new HeadLight(scene);
     const eye = new Vector3(

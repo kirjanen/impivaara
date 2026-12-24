@@ -1,3 +1,4 @@
+import { wetlands } from "./Wetlands.js";
 import { addKnolls } from "./Knolls.js";
 import { rockExposure } from "./RockExposure.js";
 import { groundMask } from "./GroundCover.js";
@@ -23,7 +24,15 @@ class Terrain {
       randomStream(seed, "ground"),
     );
     this.thickets = new Thickets(this, randomStream(seed, "thickets"));
+    this.wetlands = wetlands(this, config.terrain.waterLevel);
     this.knolls = addKnolls(this);
+  }
+
+  /** @param {number} x @param {number} z */
+  wetlandAt(x, z) {
+    return this.wetlands[
+      Math.floor(z / 2) * (this.hm.getXsize() / 2) + Math.floor(x / 2)
+    ];
   }
 
   /** @param {number} x @param {number} z */
