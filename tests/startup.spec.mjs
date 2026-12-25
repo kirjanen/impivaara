@@ -215,6 +215,23 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     const layout = await page.evaluate(({ game, terrain, map, rocks, forest }) => {
       const { instances, course, map: paper } = window.__impivaara;
       const scene = window.__impivaara.scene;
+      const fence = scene.meshes.filter((m) => m.name === "boundaryFence");
+      if (fence.length !== 4) throw new Error("Missing boundary fence");
+      for (const side of fence) {
+        const points = side.getVerticesData("position");
+        const end = 8 * (terrain.size + 1) * 3;
+        if (
+          !side.material.diffuseTexture.isReady() ||
+          points.length !== end + (12 * terrain.size) / 16
+        )
+          throw new Error("Missing fence boards or signs");
+        for (let i = 0; i < end; i += 24) {
+          if (i > 0 && points.slice(i, i + 3).some((v, j) => v !== points[i - 18 + j]))
+            throw new Error("Gap between fence segments");
+          if (Math.abs(points[i + 1] - points[i + 4] - 2.46) > 0.001)
+            throw new Error("Incorrect fence height");
+        }
+      }
       const sapling = scene.getMeshByName("spruceSapling");
       const spruce = scene.getMeshByName("spruceSource");
       if (

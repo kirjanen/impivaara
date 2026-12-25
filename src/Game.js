@@ -1,3 +1,4 @@
+import { createFence } from "./environment/Fence.js";
 import { Undergrowth } from "./environment/Undergrowth.js";
 import { addSpruceShade } from "./terrain/GroundCover.js";
 
@@ -45,6 +46,7 @@ class Game {
     const ribbon = this.terrain.createRibbon(scene);
     ribbon.isVisible = false;
     this.ribbon = ribbon;
+    createFence(scene, this.terrain);
 
     this.map = new Map(scene, this.terrain, this.course);
 
