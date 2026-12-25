@@ -146,6 +146,8 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
           game.instances.length ===
           forest.pines +
             forest.spruces +
+            forest.birches +
+            forest.stumps +
             Math.round(forest.pines * game.terrain.thickets.fraction) +
             5 * Math.round(forest.spruces * game.terrain.thickets.fraction) +
             forest.rocks +
@@ -253,6 +255,9 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
           return pixels[i] === 188 && pixels[i + 1] === 94 && pixels[i + 2] === 30;
         }).length,
         young: 0,
+        birches: 0,
+        stumps: 0,
+        leaning: 0,
         green: 0,
         fraction: window.__impivaara.terrain.thickets.fraction,
         markers: 0,
@@ -265,6 +270,22 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       };
       for (const { mesh, distance } of instances) {
         const { x, z } = mesh.position;
+        if (mesh.name.startsWith("birch")) result.birches++;
+        if (mesh.name.startsWith("stump")) result.stumps++;
+        if (/^(pine|spruce|birch)/.test(mesh.name)) {
+          const q = mesh.rotationQuaternion;
+          const tilt = (2 * Math.asin(Math.hypot(q.x, q.z)) * 180) / Math.PI;
+          if (tilt > forest.maxTreeLeanDegrees + 0.001)
+            throw new Error("Excessive tree lean");
+          if (tilt > 0.5) result.leaning++;
+        }
+        if (/^(birch|stump)/.test(mesh.name)) {
+          if (
+            !mesh.material.diffuseTexture.isReady() ||
+            window.__impivaara.terrain.wetlandAt(x, z) === 3
+          )
+            throw new Error("Unexpected birch or stump");
+        }
         if (mesh.name.startsWith("spruce") || mesh.name.startsWith("pine")) {
           if (
             !mesh.material.useAlphaFromDiffuseTexture ||
@@ -383,6 +404,9 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       }
       return { ...result, count: course.controls.length };
     }, config);
+    expect(layout.birches).toBe(config.forest.birches);
+    expect(layout.stumps).toBe(config.forest.stumps);
+    expect(layout.leaning).toBeGreaterThan(500);
     expect(layout.knolls).toBe(config.terrain.knolls);
     expect(layout.brown).toBeGreaterThan(layout.knolls * 0.9);
     expect(layout.fraction).toBeGreaterThan(0);
