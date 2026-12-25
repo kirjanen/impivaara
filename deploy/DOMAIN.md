@@ -16,7 +16,7 @@ $env:VITE_API_ENABLED = 'true'
 $env:VITE_API_BASE = '/impivaara/api'
 npm.cmd run build
 if ($LASTEXITCODE) { throw 'Build failed' }
-tar.exe -czf "impivaara-domain.tar.gz" build server/src/app.js server/src/auth.js server/src/privacy.js server/migrations/007_recovery.sql deploy/Caddyfile deploy/domain.sh deploy/backup.mjs
+tar.exe -czf "impivaara-domain.tar.gz" build src server/src server/migrations deploy/Caddyfile deploy/domain.sh deploy/backup.mjs
 if ($LASTEXITCODE) { throw 'Archive failed' }
 scp "impivaara-domain.tar.gz" kirja@62.238.115.192:
 ssh kirja@62.238.115.192
@@ -34,19 +34,24 @@ selainpeli ja taustapalvelu palautettaisiin aiempaan versioon.
 
 Varaa lyhyt käyttökatko palvelun uudelleenkäynnistykselle. Tarkista ennen
 hyväksyntää, ettei Caddyfilen vaihto poista muiden palveluiden asetuksia.
-Jos palvelimen app.js tai auth.js sisältää omia muutoksia, yhdistä ne ensin.
+Päivitys korvaa tiedostoja hakemistoissa src ja server/src. Yhdistä paikalliset muutokset ensin.
 
 ```bash
 stage=$(mktemp -d)
 tar -xzf ~/impivaara-domain.tar.gz -C "$stage" && bash "$stage/deploy/domain.sh"
 ```
 
-Skripti varmistaa nykyiset tiedostot ja yrittää palauttaa ne asennusvirheessä.
-Skripti päivittää päivän tietokantavarmistuksen ennen asennusta. Käynnistyksessä
-migraatio 007 lisää käyttäjätauluun palautuskoodin tiivisteen ja käyttöehtojen
-hyväksyntätiedot. Vanhoilla tileillä kentät jäävät aluksi tyhjiksi. Säilytä
-migraatiotiedosto myös ohjelmakoodin palautuksessa. Vanhalla sovelluksella
-luodut tilit eivät saa palautuskoodia ennen uuden version käyttöönottoa.
+Skripti varmistaa ohjelmatiedostot ja tietokannan. Migraatio 008 arkistoi
+generaattorin 1 radat tuloksineen ja luo aktiivisista erillisradoista uudet
+versiot. Päiväradat luodaan uudelleen kalenteria avattaessa. Kesken olevat
+vanhat suoritukset eivät jatku. Aiemmat tulokset eivät siirry uusille radoille.
+
+Ennen migraation asennusta skripti yrittää palauttaa tiedostot virhetilanteessa.
+Sen jälkeen palautus on manuaalinen. Tarkista loki ja skeeman versio ennen
+palautusta. Älä käynnistä vanhaa koodia skeemalla 8. Palauta tarvittaessa
+yhdessä vanhat ohjelmatiedostot, migraatiot ja päivitystä edeltävä tietokanta
+[palautusohjeen](RESTORE.md) mukaan. Huomioi päivityksen jälkeiset kirjaukset.
+
 Tarkista selaimessa kirjautuminen, koodin luonti ja rata.
 Tarkista myös pääosoitteet (404) ja varmista, ettei IP enää avaa peliä.
 

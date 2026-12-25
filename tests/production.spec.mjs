@@ -45,6 +45,7 @@ test("Production game starts under the Caddy content security policy", async ({
     expect(await page.evaluate(() => window.violations)).toEqual([]);
     expect(errors).toEqual([]);
   } finally {
+    await page.close();
     await server?.close();
     rmSync(outDir, { recursive: true, force: true });
   }

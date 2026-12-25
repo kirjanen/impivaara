@@ -1,5 +1,5 @@
 // Increment when generation rules or their order change.
-export const generatorVersion = 1;
+export const generatorVersion = 2;
 
 /** A separate deterministic stream for each layer or placed object.
  * @param {string} seed @param {string} layer */

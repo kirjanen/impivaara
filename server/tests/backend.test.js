@@ -131,3 +131,38 @@ test("Changed or missing applied migrations are rejected", (t) => {
   assert.throws(() => migrate(db, history), /history mismatch/);
   assert.throws(() => migrate(db, []), /unknown migrations/);
 });
+
+test("Generator upgrade keeps results and frees dates for new daily courses", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec("PRAGMA foreign_keys=ON");
+  migrate(db, readMigrations().slice(0, 7));
+  const { dailyCourses, raceDays } = await import("../src/calendar.js");
+  const now = Date.now();
+  db.prepare("UPDATE courses SET race_date=? WHERE id=1").run(raceDays(now)[5]);
+  db.exec(`INSERT INTO users(username,username_key,password_hash,salt) VALUES('Runner','runner',X'00',X'00');
+ INSERT INTO attempts(user_id,course_id,mode,status,started_at,ended_at) VALUES(1,1,'competition','finished',1,2);
+ INSERT INTO results(attempt_id,elapsed_ms,distance,route,ascent) VALUES(1,50000,100,X'1234',2);`);
+  migrate(db);
+  const races = dailyCourses(db, 1, now);
+  assert.equal(races.length, 7);
+  assert.ok(
+    races.every((c) => c.generatorVersion === 2 && c.id !== 1 && !c.firstAttempt),
+  );
+  const row = db
+    .prepare(
+      "SELECT c.active,c.race_date,m.generator_version,r.elapsed_ms,hex(r.route) track FROM results r JOIN attempts a ON a.id=r.attempt_id JOIN courses c ON c.id=a.course_id JOIN maps m ON m.id=c.map_id WHERE c.id=1",
+    )
+    .get();
+  assert.deepEqual(
+    { ...row },
+    {
+      active: 0,
+      race_date: races[5].date,
+      generator_version: 1,
+      elapsed_ms: 50000,
+      track: "1234",
+    },
+  );
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+});

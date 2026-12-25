@@ -25,8 +25,8 @@ async function setup(t) {
     return result.headers["set-cookie"].split(";")[0];
   }
   const user = await player("Runner1");
-  const start = (cookie, mode = "competition", generatorVersion = 1) =>
-    call(cookie, "courses/1/start", { mode, generatorVersion });
+  const start = (cookie, mode = "competition", generatorVersion = 2) =>
+    call(cookie, "courses/3/start", { mode, generatorVersion });
   return { app, call, user, player, start };
 }
 
@@ -38,8 +38,8 @@ test("Seeds are private until an authenticated first start; attempts are per use
   assert.equal(list.statusCode, 200, list.body);
   assert.equal(list.headers["cache-control"], "no-store");
   assert.deepEqual(
-    list.json().courses.find((c) => c.id === 1),
-    { id: 1, name: "Iltarastit 1", generatorVersion: 1, firstAttempt: null },
+    list.json().courses.find((c) => c.id === 3),
+    { id: 3, name: "Iltarastit 1", generatorVersion: 2, firstAttempt: null },
   );
   assert.equal((await start(user, "practice")).statusCode, 409);
   assert.equal((await start(user, "competition", 99)).statusCode, 409);
@@ -66,7 +66,7 @@ test("Seeds are private until an authenticated first start; attempts are per use
     "finished",
   );
   assert.equal(
-    (await call(user, "courses")).json().courses.find((c) => c.id === 1).firstAttempt,
+    (await call(user, "courses")).json().courses.find((c) => c.id === 3).firstAttempt,
     "retired",
   );
   assert.equal(
@@ -79,9 +79,9 @@ test("Seeds are private until an authenticated first start; attempts are per use
 test("Archived courses reject starts and retain their history", async (t) => {
   const { app, user, start, call } = await setup(t);
   const attempt = (await start(user)).json();
-  app.db.exec("UPDATE courses SET active=0 WHERE id=1");
+  app.db.exec("UPDATE courses SET active=0 WHERE id=3");
   assert.equal(
-    (await call(user, "courses")).json().courses.some((c) => c.id === 1),
+    (await call(user, "courses")).json().courses.some((c) => c.id === 3),
     false,
   );
   assert.equal((await start(user, "practice")).statusCode, 404);
@@ -89,7 +89,7 @@ test("Archived courses reject starts and retain their history", async (t) => {
     (await call(user, "attempts/" + attempt.attemptId + "/finish", {})).statusCode,
     200,
   );
-  app.db.exec("UPDATE courses SET active=1 WHERE id=1");
+  app.db.exec("UPDATE courses SET active=1 WHERE id=3");
   assert.equal((await start(user)).statusCode, 409);
 });
 
@@ -119,7 +119,7 @@ test("Daily starts respect the window, results and ties are ranked by game time"
   const list = (await call(user, "daily")).json().courses;
   assert.equal(list.length, 7);
   const start = (id, runner = user, mode = "competition") =>
-    call(runner, "courses/" + id + "/start", { mode, generatorVersion: 1 });
+    call(runner, "courses/" + id + "/start", { mode, generatorVersion: 2 });
   for (const c of [list[0], list[6]]) assert.equal((await start(c.id)).statusCode, 409);
   const id = list[5].id;
   const attempt = (await start(id)).json();
@@ -265,7 +265,7 @@ test("Tracks unlock only after the viewer finishes or retires in this race, or i
     (
       await call(cookie, "courses/" + course + "/start", {
         mode: "competition",
-        generatorVersion: 1,
+        generatorVersion: 2,
       })
     ).json().attemptId;
   const winner = await start(user);

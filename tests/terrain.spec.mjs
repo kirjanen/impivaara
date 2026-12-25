@@ -128,7 +128,7 @@ test("mapped knolls raise only the dry walking surface and repeat by seed", () =
     const hm = {
       getXsize: () => width,
       getZsize: () => width,
-      get: (x, z) => (x < 48 ? 0 : 10),
+      get: (x) => (x < 48 ? 0 : 10),
     };
     const surface = { ...hm, h, get: (x, z) => h[z * width + x] };
     const points = addKnolls({

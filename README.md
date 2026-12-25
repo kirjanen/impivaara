@@ -1,6 +1,6 @@
 # Impivaara
 
-**[Play Impivaara](https://impivaara.mikrowatti.fi/)** · [Public beta v1.0.0-beta.1](https://github.com/kirjanen/impivaara/tree/v1.0.0-beta.1)
+**[Play Impivaara](https://impivaara.mikrowatti.fi/)** · [Releases](https://github.com/kirjanen/impivaara/releases)
 
 Impivaara is a browser-based 3D orienteering game set in a procedurally
 generated Finnish forest. Navigate by headlamp, read the contour lines on
@@ -140,7 +140,7 @@ Manage them locally from the root of the repository.
 
 Authenticated GET `/api/v1/courses` returns the player's first attempt status
 without seeds. POST `/api/v1/courses/{id}/start` with
-`{"mode":"competition","generatorVersion":1}` reserves the only ranked
+`{"mode":"competition","generatorVersion":2}` reserves the only ranked
 attempt before returning seeds. A second competitive start returns 409.
 After the first start, use mode `practice` for retries. Closing the page,
 disconnecting or retiring does not restore eligibility. Abandoned starts can
@@ -155,7 +155,7 @@ They are not official race times. Split times are still local.
 Starting from the normal menu generates a new pair of seeds on each start.
 The results dialog (including retirement) has a link to the same course.
 Copy the link to share it with another player on the same deployment.
-For example, open <http://localhost:5173/?mapSeed=12345&courseSeed=67890&generatorVersion=1>
+For example, open <http://localhost:5173/?mapSeed=12345&courseSeed=67890&generatorVersion=2>
 and press HARJOITUS. A localhost link works only on machines running the game locally.
 
 The seed fields are strings of 1-20 digits. Leading zeros matter. An omitted seed
