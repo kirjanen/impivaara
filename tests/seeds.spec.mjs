@@ -7,7 +7,7 @@ test("Practice links preserve both seeds, version and deployment path", () => {
     courseLink(new URL("https://example.org/impivaara/?other=x#old"), seeds),
   );
   expect(link.href).toBe(
-    "https://example.org/impivaara/?mapSeed=00042&courseSeed=0&generatorVersion=1",
+    "https://example.org/impivaara/?mapSeed=00042&courseSeed=0&generatorVersion=2",
   );
   expect(courseSeeds(link.searchParams)).toEqual(seeds);
   const partial = courseSeeds(new URLSearchParams("mapSeed=00042"));
@@ -17,7 +17,8 @@ test("Practice links preserve both seeds, version and deployment path", () => {
     "mapSeed=",
     "courseSeed=-1",
     "mapSeed=123456789012345678901",
-    "generatorVersion=2",
+    "generatorVersion=1",
+    "generatorVersion=3",
   ]) {
     expect(() => courseSeeds(new URLSearchParams(invalid))).toThrow();
   }

@@ -1,3 +1,4 @@
+import { generatorVersion as currentVersion } from "../../src/seeds.js";
 import { randomBytes } from "node:crypto";
 
 const helsinki = new Intl.DateTimeFormat("sv-SE", {
@@ -22,20 +23,20 @@ export function dailyCourses(db, user, now = Date.now()) {
     db.prepare(`SELECT c.id,c.name,c.race_date AS date,m.generator_version AS generatorVersion,a.status AS firstAttempt
  FROM courses c JOIN maps m ON m.id=c.map_id
  LEFT JOIN attempts a ON a.course_id=c.id AND a.user_id=? AND a.mode='competition'
- WHERE c.race_date BETWEEN ? AND ? ORDER BY c.race_date`);
+ WHERE c.active=1 AND m.generator_version=${currentVersion} AND c.race_date BETWEEN ? AND ? ORDER BY c.race_date`);
   const rows = () => list.all(user, days[0], days[6]);
   if (rows().length !== 7) {
     db.exec("BEGIN IMMEDIATE");
     try {
       const existing = new Set(rows().map((row) => row.date));
-      const map = db.prepare("INSERT INTO maps(seed,generator_version) VALUES(?,1)");
+      const map = db.prepare("INSERT INTO maps(seed,generator_version) VALUES(?,?)");
       const add = db.prepare(
         "INSERT INTO courses(name,map_id,course_seed,race_date) VALUES(?,?,?,?)",
       );
       for (const day of days) {
         if (existing.has(day)) continue;
         const name = day.split("-").reverse().join(".");
-        add.run(name, map.run(seed()).lastInsertRowid, seed(), day);
+        add.run(name, map.run(seed(), currentVersion).lastInsertRowid, seed(), day);
       }
       db.exec("COMMIT");
     } catch (error) {

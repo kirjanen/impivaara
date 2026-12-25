@@ -1,3 +1,4 @@
+import { generatorVersion as currentVersion } from "../../src/seeds.js";
 import { randomBytes } from "node:crypto";
 import { openDatabase } from "./database.js";
 
@@ -8,8 +9,10 @@ try {
   if (action === "list") {
     console.table(
       db
-        .prepare("SELECT id,name,active FROM courses WHERE race_date IS NULL ORDER BY id")
-        .all(),
+        .prepare(
+          "SELECT id,name,active FROM courses WHERE race_date IS NULL AND map_id IN (SELECT id FROM maps WHERE generator_version=?) ORDER BY id",
+        )
+        .all(currentVersion),
     );
   } else if (action === "add" && value?.trim()) {
     const [mapSeed = seed(), courseSeed = seed()] = args;
@@ -18,13 +21,13 @@ try {
     db.exec("BEGIN IMMEDIATE");
     try {
       db.prepare(
-        "INSERT INTO maps(seed,generator_version) VALUES (?,1) ON CONFLICT DO NOTHING",
-      ).run(mapSeed);
+        "INSERT INTO maps(seed,generator_version) VALUES (?,?) ON CONFLICT DO NOTHING",
+      ).run(mapSeed, currentVersion);
       const row = db
         .prepare(
-          "INSERT INTO courses(name,map_id,course_seed) SELECT ?,id,? FROM maps WHERE seed=? AND generator_version=1 RETURNING id,name",
+          "INSERT INTO courses(name,map_id,course_seed) SELECT ?,id,? FROM maps WHERE seed=? AND generator_version=? RETURNING id,name",
         )
-        .get(value.trim(), courseSeed, mapSeed);
+        .get(value.trim(), courseSeed, mapSeed, currentVersion);
       db.exec("COMMIT");
       console.log(row);
     } catch (error) {
@@ -34,9 +37,9 @@ try {
   } else if (["archive", "restore"].includes(action) && value) {
     const row = db
       .prepare(
-        "UPDATE courses SET active=? WHERE id=? AND race_date IS NULL RETURNING id,name,active",
+        "UPDATE courses SET active=? WHERE id=? AND race_date IS NULL AND map_id IN (SELECT id FROM maps WHERE generator_version=?) RETURNING id,name,active",
       )
-      .get(Number(action === "restore"), value);
+      .get(Number(action === "restore"), value, currentVersion);
     if (!row) throw new Error("Unknown course");
     console.log(row);
   } else

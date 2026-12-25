@@ -1,3 +1,4 @@
+import { generatorVersion as currentVersion } from "../../src/seeds.js";
 import { validSplits } from "./splits.js";
 import { dailyCourses, raceDays } from "./calendar.js";
 import { expireRoutes, resultRoutes, validateResult } from "./results.js";
@@ -12,7 +13,7 @@ export async function courses(app, { getUser }) {
     db.prepare(`SELECT c.id,c.name,m.generator_version AS generatorVersion,a.status AS firstAttempt
  FROM courses c JOIN maps m ON c.map_id=m.id
  LEFT JOIN attempts a ON a.course_id=c.id AND a.user_id=? AND a.mode='competition'
- WHERE c.active=1 AND c.race_date IS NULL ORDER BY c.id DESC`);
+ WHERE c.active=1 AND m.generator_version=${currentVersion} AND c.race_date IS NULL ORDER BY c.id DESC`);
   app.get("/courses", async (request) => ({ courses: list.all(request.player.id) }));
 
   let lastCutoff;
@@ -39,7 +40,7 @@ export async function courses(app, { getUser }) {
   });
   const find =
     db.prepare(`SELECT c.race_date,c.name,c.course_seed AS courseSeed,m.seed AS mapSeed,m.generator_version AS generatorVersion
- FROM courses c JOIN maps m ON m.id=c.map_id WHERE c.id=? AND c.active=1`);
+ FROM courses c JOIN maps m ON m.id=c.map_id WHERE c.id=? AND c.active=1 AND m.generator_version=${currentVersion}`);
   const first = db.prepare(
     "SELECT id FROM attempts WHERE user_id=? AND course_id=? AND mode='competition'",
   );
@@ -91,7 +92,7 @@ export async function courses(app, { getUser }) {
   );
   const state =
     db.prepare(`SELECT a.course_id,a.status,a.mode,c.race_date,m.seed AS mapSeed,c.course_seed AS courseSeed
-    FROM attempts a JOIN courses c ON c.id=a.course_id JOIN maps m ON m.id=c.map_id WHERE a.id=? AND a.user_id=?`);
+    FROM attempts a JOIN courses c ON c.id=a.course_id JOIN maps m ON m.id=c.map_id WHERE a.id=? AND a.user_id=? AND m.generator_version=${currentVersion}`);
   const saveSplit = db.prepare(
     "INSERT INTO splits(attempt_id,leg,elapsed_ms,distance) VALUES(?,?,?,?)",
   );

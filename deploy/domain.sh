@@ -7,10 +7,15 @@ conf=/etc/caddy/Caddyfile
 test -s build/index.html
 test -s server/src/privacy.js
 /usr/local/bin/node --check deploy/backup.mjs
-migration=server/migrations/007_recovery.sql
+migration=server/migrations/008_generator_v2.sql
+test -s src/seeds.js
+test -s server/src/calendar.js
+for old in server/migrations/00[1-7]_*.sql; do
+    diff --strip-trailing-cr -q "$old" "/opt/impivaara/$old"
+done
 test -s "$migration"
 installed=/opt/impivaara/$migration
-if [[ -f $installed ]]; then cmp "$migration" "$installed"; fi
+if [[ -f $installed ]]; then diff --strip-trailing-cr -q "$migration" "$installed"; fi
 if grep -Fq 'Luonnos – ylläpitäjän tiedot puuttuvat.' build/assets/*.js; then
     echo "Missing public privacy contact. See deploy/DOMAIN.md." >&2
     exit 1
@@ -29,34 +34,36 @@ sudo install -m 644 deploy/backup.mjs /opt/impivaara/deploy/backup.mjs
 sudo install -m 644 deploy/backup.mjs /usr/local/lib/impivaara-backup.mjs
 save=$(sudo mktemp -d /var/backups/impivaara-domain.XXXXXXXX)
 echo "Rollback directory: $save"
-sudo cp -a "$conf" "$src/app.js" "$src/auth.js" "$site" "$save/"
-if [[ -f $src/privacy.js ]]; then sudo cp -a "$src/privacy.js" "$save/"; fi
+sudo cp -a "$conf" "$site" "$save/"
+sudo cp -a "$src" "$save/backend"
+sudo cp -a /opt/impivaara/src "$save/shared"
 rollback() {
     trap - ERR
     echo "Restoring from $save" >&2
     sudo cp -a "$save/Caddyfile" "$conf"
-    sudo cp -a "$save/app.js" "$save/auth.js" "$src/"
-    if sudo test -f "$save/privacy.js"; then sudo cp -a "$save/privacy.js" "$src/"; fi
+    sudo cp -a "$save/backend/." "$src/"
+    sudo cp -a "$save/shared/." /opt/impivaara/src/
     sudo cp -a "$save/impivaara/." "$site/"
     sudo systemctl restart impivaara
     sudo systemctl reload caddy
 }
 trap rollback ERR
-# Additive migration. Keep the migration file on rollback so the previous
-# application can still verify the database migration history.
-sudo install -m 644 "$migration" "$installed"
-sudo install -m 644 server/src/app.js server/src/auth.js server/src/privacy.js "$src/"
+sudo cp -R server/src/. "$src/"
+sudo cp -R src/. /opt/impivaara/src/
 sudo cp -R build/. "$site/"
 sudo install -m 644 deploy/Caddyfile "$conf"
+sudo systemctl reload caddy
+# From here on a file-only rollback would mix old code with a new database.
+trap 'echo "Check schema and service before manual recovery from $save" >&2' ERR
+sudo install -m 644 "$migration" "$installed"
 sudo systemctl restart impivaara
 curl -fsS --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/api/v1/health
-sudo systemctl reload caddy
 host=impivaara.mikrowatti.fi
 check() {
     curl -sS --max-time 10 --resolve "$host:443:127.0.0.1" "$@" "https://$host$path"
 }
 path=/impivaara/api/v1/health
-check -f | grep -F '"database":"ok"'
+check -f | grep -F '"database":"ok"' | grep -F '"schemaVersion":8'
 path=/api/v1/health
 [[ $(check -o /dev/null -w '%{http_code}') == 404 ]]
 path=/
