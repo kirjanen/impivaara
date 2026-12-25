@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import HeightMapModule from "../src/terrain/HeightMap.js";
-import { depressionTicks } from "../src/orienteering/DepressionTicks.js";
+import { depressionTicks, isShortRing } from "../src/orienteering/DepressionTicks.js";
 
 test("Only the hollow inside a hill gets two inward slope ticks", () => {
   const HeightMap = HeightMapModule.default ?? HeightMapModule;
@@ -43,4 +43,18 @@ test("Ticks are perpendicular to sloping edges and stay inside a narrow hollow",
     expect(endZ - endX / 2).toBeLessThan(12);
     expect(Math.hypot(dx, dz)).toBeCloseTo((0.3 * 12) / Math.sqrt(1.25));
   }
+});
+
+test("only closed rings strictly shorter than 30 metres are small", () => {
+  const rectangle = (width) => [
+    { x: 0, z: 0 },
+    { x: width, z: 0 },
+    { x: width, z: 5 },
+    { x: 0, z: 5 },
+    { x: 0, z: 0 },
+  ];
+  expect(isShortRing(rectangle(9.99))).toBe(true);
+  expect(isShortRing(rectangle(10))).toBe(false);
+  expect(isShortRing(rectangle(11))).toBe(false);
+  expect(isShortRing(rectangle(4).slice(0, -1))).toBe(false);
 });

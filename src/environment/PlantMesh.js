@@ -1,3 +1,5 @@
+import { createNeedles, createSpruce } from "./Spruce.js";
+import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Material } from "@babylonjs/core/Materials/material";
@@ -6,15 +8,83 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { generator } from "./PlantPatches.js";
 
+// Each crossed plane represents many leaves facing different directions.
+// Face the camera-mounted light so pitch cannot darken the entire plant.
+class FoliageLighting extends MaterialPluginBase {
+  /** @param {string} type */
+  getCustomCode(type) {
+    if (type !== "fragment") return null;
+    return {
+      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
+      normalW = viewDirectionW;
+    `,
+    };
+  }
+}
+
+/** @param {CanvasRenderingContext2D} ctx @param {()=>number} random */
+function drawShrub(ctx, random) {
+  ctx.lineCap = "round";
+  /** @param {number} x @param {number} y @param {number} endX @param {number} endY @param {number} width @param {string} color */
+  function stroke(x, y, endX, endY, width, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 13; i++) {
+    const dx = (random() - 0.5) * 178;
+    const rise = 150 + random() * 79 - Math.abs(dx) * 0.68;
+    stroke(128, 256, 128 + dx, 256 - rise, 3, "#705037");
+    for (let j = 0; j < 10; j++) {
+      const t = 0.28 + j * 0.077,
+        x = 128 + t * dx,
+        y = 256 - t * rise;
+      const side = j % 2 ? 1 : -1;
+      const reach = side * (8 + random() * 23);
+      stroke(x, y, x + reach, y - 23, 2, "#705637");
+      for (let k = 1; k <= 4; k++) {
+        ctx.fillStyle = ["#365525", "#547932", "#749345", "#94a94d"][
+          Math.floor(random() * 4)
+        ];
+        ctx.beginPath();
+        ctx.ellipse(
+          x + (reach * k) / 4,
+          y - 6 * k,
+          4 + random() * 3,
+          8 + random() * 4,
+          side * (k % 2 ? 0.35 : 1.15),
+          0,
+          2 * Math.PI,
+        );
+        ctx.fill();
+      }
+    }
+  }
+}
+
 /** @param {CanvasRenderingContext2D} ctx @param {string} name */
 function drawPlant(ctx, name) {
   const random = generator(931 + name.length);
-  if (name === "grass") {
+  if (name === "shrub") return drawShrub(ctx, random);
+  if (name === "grass" || name === "sedge") {
+    const sedge = name === "sedge";
     for (let i = 0; i < 65; i++) {
       const x = 128 + (random() - 0.5) * 55;
-      const bend = (random() - 0.5) * 190;
+      const bend = (random() - 0.5) * (sedge ? 115 : 190);
       const y = 8 + random() * 140 + Math.abs(bend) * 0.45;
-      ctx.fillStyle = ["#687339", "#969449", "#716535", "#b3a765", "#818f43"][i % 5];
+      const blade = ctx.createLinearGradient(x, 256, x + bend, y);
+      blade.addColorStop(0, "#354321");
+      blade.addColorStop(
+        0.72,
+        sedge
+          ? ["#bea24e", "#9f8138", "#989341", "#b9ac58", "#857136"][i % 5]
+          : ["#687339", "#969449", "#716535", "#b3a765", "#818f43"][i % 5],
+      );
+      blade.addColorStop(1, sedge ? "#e1cc82" : i % 4 === 0 ? "#c5ad70" : "#a8b562");
+      ctx.fillStyle = blade;
       ctx.beginPath();
       ctx.moveTo(x, 256);
       ctx.quadraticCurveTo(x + bend * 0.22, y + 26, x + bend, y);
@@ -70,14 +140,23 @@ function drawPlant(ctx, name) {
 
 /** @param {import("@babylonjs/core").Scene} scene @param {string} name */
 export function plantMesh(scene, name) {
-  const mesh = new Mesh(name, scene);
+  const mesh =
+    name === "spruceSapling"
+      ? createSpruce(scene, createNeedles(scene), true)
+      : new Mesh(name, scene);
+  mesh.isPickable = false;
+  mesh.alwaysSelectAsActiveMesh = true;
+  mesh.doNotSyncBoundingInfo = true;
+  if (name === "spruceSapling") return mesh;
   const texture = new DynamicTexture(name, 256, scene, true);
   drawPlant(/** @type {CanvasRenderingContext2D} */ (texture.getContext()), name);
   texture.hasAlpha = true;
   texture.update();
   const material = new StandardMaterial(name, scene);
+  new FoliageLighting(material, "FoliageLighting", 200, {}, true, true);
   material.diffuseTexture = texture;
-  material.diffuseColor = new Color3(0.29, 0.29, 0.29);
+  // Match the previous brightness at a slight downward viewing angle.
+  material.diffuseColor = new Color3(0.09, 0.09, 0.09);
   material.specularColor = Color3.Black();
   material.useAlphaFromDiffuseTexture = true;
   material.transparencyMode = Material.MATERIAL_ALPHATEST;
@@ -102,9 +181,11 @@ export function plantMesh(scene, name) {
       [0.58, 1],
       [-0.58, 1],
     ]) {
-      positions.push(x * c - y * s * 0.3, y * 1.08 - 0.08, x * s + y * c * 0.3);
+      const lean = name === "shrub" ? 0.12 : 0.3;
+      positions.push(x * c - y * s * lean, y * 1.08 - 0.08, x * s + y * c * lean);
       uvs.push(x < 0 ? 0 : 1, y);
-      normals.push(-0.25 * s, 0.968, 0.25 * c);
+      // All intersecting planes share one normal so their brightness matches.
+      normals.push(0, 1, 0);
       const tone = 0.45 + 0.55 * y;
       colors.push(tone, tone, tone, 1);
     }
@@ -116,8 +197,5 @@ export function plantMesh(scene, name) {
   data.normals = normals;
   data.colors = colors;
   data.applyToMesh(mesh);
-  mesh.isPickable = false;
-  mesh.alwaysSelectAsActiveMesh = true;
-  mesh.doNotSyncBoundingInfo = true;
   return mesh;
 }

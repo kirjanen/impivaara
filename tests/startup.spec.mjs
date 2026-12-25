@@ -132,13 +132,22 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       const game = window.__impivaara;
       return {
         webgl: game.engine.webGLVersion >= 1,
-        terrain: game.ribbon.getTotalVertices() > 0,
+        terrain:
+          game.ribbon.getTotalVertices() > 0 &&
+          game.ribbon.material.diffuseTexture.isReady() &&
+          game.ribbon.material.bumpTexture.isReady() &&
+          game.ribbon.material.bumpTexture.uScale ===
+            game.ribbon.material.diffuseTexture.uScale &&
+          game.ribbon.material.bumpTexture.vScale ===
+            game.ribbon.material.diffuseTexture.vScale,
         map: game.map.mesh.material.diffuseTexture.isReady(),
         course: game.course.controls.length > 1,
         models:
           game.instances.length ===
           forest.pines +
             forest.spruces +
+            forest.birches +
+            forest.stumps +
             Math.round(forest.pines * game.terrain.thickets.fraction) +
             5 * Math.round(forest.spruces * game.terrain.thickets.fraction) +
             forest.rocks +
@@ -203,13 +212,69 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       );
     });
     expect(singleBoulders).toBe(true);
-    const layout = await page.evaluate(({ game, terrain, map, rocks }) => {
+    const layout = await page.evaluate(({ game, terrain, map, rocks, forest }) => {
       const { instances, course, map: paper } = window.__impivaara;
+      const scene = window.__impivaara.scene;
+      const fence = scene.meshes.filter((m) => m.name === "boundaryFence");
+      if (fence.length !== 4) throw new Error("Missing boundary fence");
+      for (const side of fence) {
+        const points = side.getVerticesData("position");
+        const end = 8 * (terrain.size + 1) * 3;
+        if (
+          !side.material.diffuseTexture.isReady() ||
+          points.length !== end + (12 * terrain.size) / 16
+        )
+          throw new Error("Missing fence boards or signs");
+        for (let i = 0; i < end; i += 24) {
+          if (i > 0 && points.slice(i, i + 3).some((v, j) => v !== points[i - 18 + j]))
+            throw new Error("Gap between fence segments");
+          if (Math.abs(points[i + 1] - points[i + 4] - 2.46) > 0.001)
+            throw new Error("Incorrect fence height");
+        }
+      }
+      const sapling = scene.getMeshByName("spruceSapling");
+      const spruce = scene.getMeshByName("spruceSource");
+      if (
+        !sapling ||
+        sapling.material !== spruce.material ||
+        sapling.getTotalIndices() <= 36 ||
+        sapling.getTotalIndices() >= spruce.getTotalIndices()
+      )
+        throw new Error("Saplings must share spruce needles and use simpler 3D branches");
       const ctx = paper.paperTexture.getContext();
       const pixels = ctx.getImageData(0, 0, map.resolution, map.resolution).data;
       const scale = map.resolution / terrain.size;
+      const hills = window.__impivaara.terrain.knolls;
+      const cliffs = window.__impivaara.terrain.cliffs;
+      const blackCliffs = cliffs.filter(({ points }) => {
+        const p = points[Math.floor(points.length / 2)];
+        const i =
+          4 *
+          (Math.floor(map.resolution - p.z * scale) * map.resolution +
+            Math.floor(p.x * scale));
+        return pixels[i] === 16 && pixels[i + 1] === 20 && pixels[i + 2] === 22;
+      });
+      if (!cliffs.length || blackCliffs.length < 0.9 * cliffs.length)
+        throw new Error("Missing black cliff symbols on contours");
+      let marshLines = false,
+        openGround = false;
+      for (let i = 0; i < pixels.length && !(marshLines && openGround); i += 4 * 4) {
+        if (pixels[i] === 36 && pixels[i + 1] === 154 && pixels[i + 2] === 207)
+          marshLines = true;
+        if (pixels[i] === 255 && pixels[i + 1] === 225 && pixels[i + 2] === 154)
+          openGround = true;
+      }
+      if (!marshLines || !openGround) throw new Error("Missing wetland markings");
       const result = {
+        knolls: hills.length,
+        brown: hills.filter(({ x, z }) => {
+          const i = 4 * ((map.resolution - z * scale) * map.resolution + x * scale);
+          return pixels[i] === 188 && pixels[i + 1] === 94 && pixels[i + 2] === 30;
+        }).length,
         young: 0,
+        birches: 0,
+        stumps: 0,
+        leaning: 0,
         green: 0,
         fraction: window.__impivaara.terrain.thickets.fraction,
         markers: 0,
@@ -220,8 +285,24 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
         overlaps: 0,
         flags: 0,
       };
-      for (const { mesh } of instances) {
+      for (const { mesh, distance } of instances) {
         const { x, z } = mesh.position;
+        if (mesh.name.startsWith("birch")) result.birches++;
+        if (mesh.name.startsWith("stump")) result.stumps++;
+        if (/^(pine|spruce|birch)/.test(mesh.name)) {
+          const q = mesh.rotationQuaternion;
+          const tilt = (2 * Math.asin(Math.hypot(q.x, q.z)) * 180) / Math.PI;
+          if (tilt > forest.maxTreeLeanDegrees + 0.001)
+            throw new Error("Excessive tree lean");
+          if (tilt > 0.5) result.leaning++;
+        }
+        if (/^(birch|stump)/.test(mesh.name)) {
+          if (
+            !mesh.material.diffuseTexture.isReady() ||
+            window.__impivaara.terrain.wetlandAt(x, z) === 3
+          )
+            throw new Error("Unexpected birch or stump");
+        }
         if (mesh.name.startsWith("spruce") || mesh.name.startsWith("pine")) {
           if (
             !mesh.material.useAlphaFromDiffuseTexture ||
@@ -229,6 +310,8 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
             mesh.material.needAlphaBlending()
           )
             throw new Error("Conifers must cut out transparent gaps between needles");
+          if (window.__impivaara.terrain.wetlandAt(x, z) === 3)
+            throw new Error("Tree inside open bog");
           const treeScale = mesh.scaling.y;
           const dense = window.__impivaara.terrain.thickets.contains(x, z);
           if (dense) {
@@ -254,6 +337,10 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
               : 0;
           if (Math.abs(depth - expectedDepth) > 0.0001)
             throw new Error("Unexpected tree planting depth");
+          const top = mesh.sourceMesh.getBoundingInfo().boundingBox.maximum.y;
+          const small = (top - depth) * treeScale < top * 4 * forest.smallTreeHeightRatio;
+          if (small !== distance <= forest.smallTreeDistance)
+            throw new Error("Unexpected tree draw distance");
           const budget = mesh.name.startsWith("pine") ? 242 : 566;
           if (
             denseSpruce
@@ -334,6 +421,11 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
       }
       return { ...result, count: course.controls.length };
     }, config);
+    expect(layout.birches).toBe(config.forest.birches);
+    expect(layout.stumps).toBe(config.forest.stumps);
+    expect(layout.leaning).toBeGreaterThan(500);
+    expect(layout.knolls).toBe(config.terrain.knolls);
+    expect(layout.brown).toBeGreaterThan(layout.knolls * 0.9);
     expect(layout.fraction).toBeGreaterThan(0);
     expect(layout.young).toBe(
       2 *
@@ -352,6 +444,40 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     expect(layout.rocks).toBe(config.forest.rocks + layout.count - 1);
 
     // Draw isolated symbols so neighbouring rocks cannot affect the pixel check.
+    const island = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1024;
+      const ctx = canvas.getContext("2d");
+      const ring = (start, end) => [
+        { x: start, z: start },
+        { x: end, z: start },
+        { x: end, z: end },
+        { x: start, z: end },
+        { x: start, z: start },
+      ];
+      const terrain = {
+        hm: { getXsize: () => 256 },
+        outcrops: new Uint8Array(128 * 128),
+        wetlands: new Uint8Array(128 * 128),
+        thickets: { patches: [] },
+        knolls: [],
+        cliffs: [],
+        contours: [
+          { height: 0, path: ring(0, 255) },
+          { height: 0, path: ring(80, 160) },
+          { height: 0, path: ring(10, 230).reverse() },
+          { height: 0, path: ring(105, 135).reverse() },
+        ],
+      };
+      window.__impivaara.map.constructor.draw(ctx, 1024, terrain, { controls: [] });
+      return [50, 90, 120, 245].map((x) =>
+        Array.from(ctx.getImageData(x, 1024 - x, 1, 1).data).slice(0, 3),
+      );
+    });
+    const blue = [0, 163, 221],
+      white = [255, 255, 255];
+    expect(island).toEqual([blue, white, blue, white]);
+
     const symbols = await page.evaluate(({ terrain, map, rocks }) => {
       const paper = window.__impivaara.map;
       const canvas = document.createElement("canvas");
@@ -384,7 +510,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     const { small, large } = config.map.rockRadius;
     expect(symbols).toEqual(
       [0, 0, small, small, large, large].map((r) =>
-        Math.round((2 * r * config.map.resolution) / config.terrain.size),
+        Math.round((2 * r * 0.75 * config.map.resolution) / config.terrain.size),
       ),
     );
     const pace = page.locator("#race-times strong").last();
@@ -724,12 +850,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await expect(results.locator("#race-summary dd").last()).toHaveText("10 m");
     await results.locator("form button").click();
     await checkRoute("Keskeytyskohta");
-    for (const asset of [
-      "/mesh/lippu2.babylon",
-      "/sammal.jpeg",
-      "/nurmi7.jpg",
-      "/10922-normal.jpg",
-    ]) {
+    for (const asset of ["/mesh/lippu2.babylon", "/10922-normal.jpg"]) {
       expect(loaded.has(asset), "Missing asset: " + asset).toBe(true);
     }
   } finally {

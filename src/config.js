@@ -1,9 +1,15 @@
 export const config = {
-  terrain: { size: 1024, waterLevel: 0, minLandHeight: 5 },
+  terrain: { size: 1024, waterLevel: 0, minLandHeight: 5, knolls: 80 },
   forest: {
     minTreeHeightAboveWater: 1,
-    pines: 1600,
-    spruces: 2000,
+    pines: 2400,
+    spruces: 3000,
+    birches: 600,
+    stumps: 240,
+    maxTreeLeanDegrees: 3,
+    smallTreeHeightRatio: 0.6,
+    smallTreeDistance: 160,
+    outcropTreeDensity: 0.3,
     rocks: 150,
     pebbles: 120,
   },

@@ -1,3 +1,17 @@
+/** Measure the smoothed ring in world metres before applying the map scale.
+ * @param {{x:number,z:number}[]} path */
+export function isShortRing(path) {
+  const first = path[0],
+    last = path[path.length - 1];
+  if (first.x !== last.x || first.z !== last.z) return false;
+  let length = 0;
+  for (let i = 1; i < path.length; i++) {
+    length += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
+    if (length >= 30) return false;
+  }
+  return true;
+}
+
 /** HeightMap traces high ground on the left in world (x,z) coordinates.
  * Clockwise loops therefore enclose low ground.
  * @param {{x:number,z:number}[]} path */

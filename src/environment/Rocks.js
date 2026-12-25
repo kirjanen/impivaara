@@ -24,6 +24,7 @@ export async function loadRocks(scene, terrain, course) {
     scatter(scene, terrain, course, {
       ...common,
       name: "rockSmall",
+      markerRadius: config.map.rockRadius.small,
       count: forest.rocks - largeCount,
       minScale: sizes.minScale,
       maxScale: sizes.largeScale,
@@ -31,6 +32,7 @@ export async function loadRocks(scene, terrain, course) {
     scatter(scene, terrain, course, {
       ...common,
       name: "rockLarge",
+      markerRadius: config.map.rockRadius.large,
       count: largeCount,
       minScale: sizes.largeScale,
       maxScale: sizes.maxScale,

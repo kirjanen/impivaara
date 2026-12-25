@@ -1,3 +1,6 @@
+import { Axis, Space } from "@babylonjs/core/Maths/math";
+import { randomStream } from "../seeds.js";
+import { woodlandMaterial, woodlandMesh } from "./Birch.js";
 import { createPine } from "./Pine.js";
 import { createNeedles, createSpruce } from "./Spruce.js";
 import { scatter } from "./scatter.js";
@@ -29,13 +32,29 @@ export async function loadForest(scene, terrain, course) {
       offset: stand.offset,
       minScale: stand.minScale,
       maxScale: stand.maxScale,
-      maxDistance: 160,
+      maxDistance: config.forest.smallTreeDistance,
       count: small,
       dense: true,
     });
+    const top = spec.mesh.getBoundingInfo().boundingBox.maximum.y;
+    const limit = top * sizes.maxScale * config.forest.smallTreeHeightRatio;
+    for (const tree of mature) {
+      const scale = tree.mesh.scaling.y;
+      // Sink shorter pines to leave a short trunk below the crown.
+      const depth =
+        spec.name === "pine"
+          ? (5 * (sizes.maxScale - scale)) / (sizes.maxScale - sizes.minScale)
+          : 0;
+      tree.mesh.position.y -= depth * scale;
+      if ((top - depth) * scale < limit)
+        tree.distance = Math.min(tree.distance, config.forest.smallTreeDistance);
+    }
+    if (spec.name === "pine")
+      for (const { mesh } of young) mesh.position.y -= 5 * mesh.scaling.y;
     return [...mature, ...young];
   }
-  const [pines, spruces] = await Promise.all([
+  const deciduous = woodlandMaterial(scene);
+  const [pines, spruces, birches, stumps] = await Promise.all([
     plant(
       {
         mesh: createPine(scene, material),
@@ -57,15 +76,51 @@ export async function loadForest(scene, terrain, course) {
       },
       { density: 6, minScale: 1.05, maxScale: 1.6, offset: -0.55 },
     ),
+    scatter(scene, terrain, course, {
+      mesh: woodlandMesh(scene, deciduous, false),
+      name: "birch",
+      count: config.forest.birches,
+      minScale: 0.95,
+      maxScale: 2.7,
+      minHeight: config.forest.minTreeHeightAboveWater,
+      offset: 0,
+      dense: false,
+      distance: 85,
+      maxDistance: 320,
+    }),
+    scatter(scene, terrain, course, {
+      mesh: woodlandMesh(scene, deciduous, true),
+      name: "stump",
+      count: config.forest.stumps,
+      minScale: 0.65,
+      maxScale: 1.45,
+      minHeight: config.forest.minTreeHeightAboveWater,
+      offset: 0,
+      dense: false,
+      distance: 50,
+      maxDistance: 95,
+    }),
   ]);
-  // The lowest branches start at 5.3 model units. Leave a short trunk on small pines.
-  for (const { mesh } of pines) {
-    const scale = mesh.scaling.y;
-    const growth = Math.max(
-      0,
-      (scale - sizes.minScale) / (sizes.maxScale - sizes.minScale),
+  const trees = [...pines, ...spruces, ...birches];
+  const maxLean = (config.forest.maxTreeLeanDegrees * Math.PI) / 180;
+  for (const tree of trees) {
+    const { mesh } = tree;
+    const random = randomStream(terrain.seed, "lean:" + mesh.name);
+    const tilt = maxLean * random() * random();
+    const { minimum, maximum } = mesh.sourceMesh.getBoundingInfo().boundingBox;
+    const radius = Math.hypot(
+      Math.max(-minimum.x, maximum.x),
+      Math.max(-minimum.z, maximum.z),
     );
-    mesh.position.y -= 5 * (1 - growth) * scale;
+    const clearance = (radius + maximum.y * Math.sin(tilt)) * mesh.scaling.y;
+    // Yaw is already random. Tilt about a local axis only if the crown clears the controls.
+    if (course.isClear(mesh.position.x, mesh.position.z, clearance))
+      mesh.rotate(Axis.X, tilt, Space.LOCAL);
+    if (
+      mesh.name.startsWith("birch") &&
+      mesh.scaling.y < 2.7 * config.forest.smallTreeHeightRatio
+    )
+      tree.distance = Math.min(tree.distance, config.forest.smallTreeDistance);
   }
-  return [...pines, ...spruces];
+  return [...trees, ...stumps];
 }

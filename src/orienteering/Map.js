@@ -1,10 +1,34 @@
-import { depressionTicks } from "./DepressionTicks.js";
+import { damp, bog, openBog } from "../terrain/Wetlands.js";
+import { outcropRings } from "./Outcrops.js";
+import { depressionTicks, isShortRing } from "./DepressionTicks.js";
 import { config } from "../config.js";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { Color3, Vector3 } from "@babylonjs/core/Maths/math";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+
+// Scale only the printed symbols, preserving placement clearances.
+const pointSymbolScale = 0.75;
+const indexContourWidth = 1.4 * 2.5;
+
+/** @param {import("@babylonjs/core").ICanvasRenderingContext | CanvasRenderingContext2D} ctx
+ * @param {number} size @param {import("../terrain/Cliffs.js").Cliff[]} cliffs */
+function drawCliffs(ctx, size, cliffs) {
+  const scale = size / config.terrain.size;
+  ctx.save();
+  ctx.strokeStyle = "#101416";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = indexContourWidth * scale;
+  for (const { points } of cliffs) {
+    ctx.beginPath();
+    ctx.moveTo(points[0].x * scale, size - points[0].z * scale);
+    for (let i = 1; i < points.length; i++)
+      ctx.lineTo(points[i].x * scale, size - points[i].z * scale);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 export default class Map {
   /**
@@ -64,7 +88,13 @@ export default class Map {
     for (const [x, z, big] of markers) {
       const { small, large } = config.map.rockRadius;
       ctx.beginPath();
-      ctx.arc(x * scale, size - z * scale, (big ? large : small) * scale, 0, Math.PI * 2);
+      ctx.arc(
+        x * scale,
+        size - z * scale,
+        (big ? large : small) * scale * pointSymbolScale,
+        0,
+        Math.PI * 2,
+      );
       ctx.fill();
     }
   }
@@ -111,6 +141,58 @@ export default class Map {
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, reso, reso);
 
+    // Keep outcrops beneath thickets, contours and course symbols.
+    const size = terrain.hm.getXsize();
+    /** @param {Uint8Array} cells */
+    function traceArea(cells) {
+      ctx.beginPath();
+      for (const ring of outcropRings(cells, Math.floor(size / 2))) {
+        const prev = ring[ring.length - 1];
+        ctx.moveTo(
+          ((prev.x + ring[0].x) * multi) / 2,
+          reso - ((prev.z + ring[0].z) * multi) / 2,
+        );
+        for (let i = 0; i < ring.length; i++) {
+          const p = ring[i],
+            q = ring[(i + 1) % ring.length];
+          ctx.quadraticCurveTo(
+            p.x * multi,
+            reso - p.z * multi,
+            ((p.x + q.x) * multi) / 2,
+            reso - ((p.z + q.z) * multi) / 2,
+          );
+        }
+        ctx.closePath();
+      }
+    }
+
+    ctx.fillStyle = "#cecece";
+    traceArea(terrain.outcrops);
+    ctx.fill();
+
+    // Offset alternating damp-ground rows by half a dash cycle.
+    for (const type of [damp, bog, openBog]) {
+      ctx.save();
+      traceArea(terrain.wetlands.map((cell) => Number(cell === type)));
+      if (type === openBog) {
+        ctx.fillStyle = "#ffe19a";
+        ctx.fill();
+      }
+      ctx.clip();
+      ctx.strokeStyle = "#249acf";
+      ctx.lineWidth = 1.35 * multi;
+      const dash = 10 * multi,
+        gap = 4 * multi;
+      if (type === damp) ctx.setLineDash([dash, gap]);
+      ctx.beginPath();
+      for (let row = 3; row < size; row += 6) {
+        const stagger = type === damp && (row - 3) % 12 !== 0;
+        ctx.moveTo(stagger ? -(dash + gap) / 2 : 0, row * multi);
+        ctx.lineTo(reso, row * multi);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
     ctx.fillStyle = "#b6e6a8";
     for (const { points } of terrain.thickets.patches) {
       ctx.beginPath();
@@ -121,18 +203,35 @@ export default class Map {
       ctx.fill();
     }
 
-    const hm = terrain.hm;
     const water = config.terrain.waterLevel;
-    const paths = hm.getPaths();
+    const paths = terrain.contours;
 
-    // Pirretään käppyrät
+    // Lake and island rings wind in opposite directions. A single fill
+    // leaves land visible, including the contours and vegetation on islands.
+    ctx.beginPath();
+    for (const { height, path } of paths) {
+      if (height !== water) continue;
+      // The land surrounding the map starts at the grid origin.
+      if (path[0].x === 0 && path[0].z === 0) continue;
+      ctx.moveTo(multi * path[0].x, reso - multi * path[0].z);
+      for (let i = 1; i < path.length; i++)
+        ctx.lineTo(multi * path[i].x, reso - multi * path[i].z);
+      ctx.closePath();
+    }
+    ctx.fillStyle = "#00A3DD";
+    ctx.fill();
+    ctx.strokeStyle = "#222";
+    ctx.lineWidth = multi * 1.8;
+    ctx.stroke();
+
     for (let j = 0; j < paths.length; j++) {
       const { height, path } = paths[j];
 
       if (height > water) {
-        // Ruskeat kokeuskäyrät
+        if (isShortRing(path)) continue;
+        // Käyräväli on 5 m, joten johtokäyrä piirretään 25 m välein.
         ctx.strokeStyle = "#BC5E1E"; // PMS 471
-        ctx.lineWidth = multi * 1.4; // 0.14mm
+        ctx.lineWidth = multi * (height % 25 === 0 ? indexContourWidth : 1.4 * 1.5);
         ctx.beginPath();
         ctx.moveTo(multi * path[0].x, reso - multi * path[0].z);
         for (let i = 1; i < path.length; i++) {
@@ -144,19 +243,6 @@ export default class Map {
           ctx.moveTo(multi * x, reso - multi * z);
           ctx.lineTo(multi * endX, reso - multi * endZ);
         }
-        ctx.stroke();
-      } else if (height === water && path[0].x > 20) {
-        // Musta rantaviiva, älä piirrä tämän alapuolisisa käyriä.
-        ctx.strokeStyle = "#222";
-        ctx.lineWidth = multi * 1.8; // 0.18mm
-        ctx.beginPath();
-        ctx.moveTo(multi * path[0].x, reso - multi * path[0].z);
-        for (let i = 1; i < path.length; i++) {
-          ctx.lineTo(multi * path[i].x, reso - multi * path[i].z);
-        }
-        ctx.closePath();
-        ctx.fillStyle = "#00A3DD"; // PMS 299
-        ctx.fill();
         ctx.stroke();
       }
     }
@@ -171,6 +257,21 @@ export default class Map {
       ctx.lineTo(multi * (300 * i), reso - multi * config.terrain.size);
     }
     ctx.stroke();
+
+    ctx.fillStyle = "#BC5E1E";
+    for (const { x, z } of terrain.knolls) {
+      ctx.beginPath();
+      ctx.arc(
+        x * multi,
+        reso - z * multi,
+        config.map.rockRadius.large * multi * pointSymbolScale,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+
+    drawCliffs(ctx, reso, terrain.cliffs);
 
     // Piirä ratapainatus. Lähtö ja maali ovat samassa listassa.
     const controls = course.controls;

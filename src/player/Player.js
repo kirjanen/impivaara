@@ -14,7 +14,13 @@ export default class Player {
    * @param {Vector3} target
    */
   constructor(canvas, scene, terrain, start, target) {
-    this.ground = new GroundMovement(terrain.surface, start, undefined, terrain.hm);
+    this.ground = new GroundMovement(
+      terrain.surface,
+      start,
+      undefined,
+      terrain.hm,
+      terrain,
+    );
     this.groundHeight = terrain.getY(start.x, start.z);
     this.headLight = new HeadLight(scene);
     const eye = new Vector3(
@@ -43,7 +49,11 @@ export default class Player {
         distance > 0 && this.input.effort > 0
           ? Math.max(this.input.effort, this.ground.immersion)
           : 0;
-      this.heart.update(milliseconds / 1000, effort, this.ground.ascent);
+      this.heart.update(
+        milliseconds / 1000,
+        effort,
+        this.ground.ascent + (effort > 0 ? this.ground.wetlandLoad : 0),
+      );
     }
     this.camera.rotation.z = this.stride.roll;
     if (height <= this.ground.waterLevel) {

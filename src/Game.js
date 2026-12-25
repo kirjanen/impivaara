@@ -1,5 +1,6 @@
+import { createFence } from "./environment/Fence.js";
 import { Undergrowth } from "./environment/Undergrowth.js";
-import { groundMask } from "./terrain/GroundCover.js";
+import { addSpruceShade } from "./terrain/GroundCover.js";
 
 import { showResults } from "./ui/Results.js";
 import { GameState } from "./orienteering/RaceClock.js";
@@ -45,6 +46,7 @@ class Game {
     const ribbon = this.terrain.createRibbon(scene);
     ribbon.isVisible = false;
     this.ribbon = ribbon;
+    createFence(scene, this.terrain);
 
     this.map = new Map(scene, this.terrain, this.course);
 
@@ -97,8 +99,16 @@ class Game {
         loadRocks(scene, terrain, course),
         loadControls(scene, terrain, course),
       ]);
-      const mask = groundMask(terrain.hm, trees);
-      this.ribbon.material = createTerrainMaterial(scene, terrain.hm, mask);
+      const mask = terrain.cover;
+      addSpruceShade(mask, terrain.hm.getXsize(), trees);
+      this.ribbon.material = createTerrainMaterial(
+        scene,
+        terrain.hm,
+        mask,
+        terrain.outcrops,
+        terrain.wetlands,
+        terrain.cliffMask,
+      );
       this.undergrowth = new Undergrowth(scene, terrain, course, mask);
       this.ribbon.isVisible = true;
       this.instances = [...trees, ...rocks, ...flags];

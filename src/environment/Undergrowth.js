@@ -1,5 +1,12 @@
 import "@babylonjs/core/Meshes/thinInstanceMesh";
-import { growTile, species, tileSize, visibility } from "./PlantPatches.js";
+import {
+  growTile,
+  groundRange,
+  woodyRange,
+  species,
+  tileSize,
+  visibility,
+} from "./PlantPatches.js";
 import { plantMesh } from "./PlantMesh.js";
 
 class PlantBatch {
@@ -40,7 +47,9 @@ class PlantBatch {
 
 export class Undergrowth {
   /** @type {Map<number,ReturnType<typeof growTile>>} */
-  tiles = new Map();
+  lowTiles = new Map();
+  /** @type {Map<number,ReturnType<typeof growTile>>} */
+  woodyTiles = new Map();
   lastX = Infinity;
   lastZ = Infinity;
   /** @param {import("@babylonjs/core").Scene} scene
@@ -58,25 +67,32 @@ export class Undergrowth {
     if ((x - this.lastX) ** 2 + (z - this.lastZ) ** 2 < 0.15 ** 2) return;
     this.lastX = x;
     this.lastZ = z;
+    this.updateGroup(x, z, "low", groundRange);
+    this.updateGroup(x, z, "woody", woodyRange);
+    for (const batch of this.batches) batch.upload();
+  }
+  /** @param {number} x @param {number} z @param {"low"|"woody"} group @param {number} range */
+  updateGroup(x, z, group, range) {
+    const tiles = group === "low" ? this.lowTiles : this.woodyTiles;
     const width = Math.ceil(this.terrain.hm.getXsize() / tileSize);
     // Include patches rooted just outside the render radius.
-    const margin = 43;
+    const margin = range + 4;
     const left = Math.max(0, Math.floor((x - margin) / tileSize)),
       right = Math.min(width - 1, Math.floor((x + margin) / tileSize));
     const top = Math.max(0, Math.floor((z - margin) / tileSize)),
       bottom = Math.min(width - 1, Math.floor((z + margin) / tileSize));
-    for (const key of this.tiles.keys()) {
+    for (const key of tiles.keys()) {
       const tx = key % width,
         tz = Math.floor(key / width);
-      if (tx < left || tx > right || tz < top || tz > bottom) this.tiles.delete(key);
+      if (tx < left || tx > right || tz < top || tz > bottom) tiles.delete(key);
     }
     for (let j = top; j <= bottom; j++) {
       for (let i = left; i <= right; i++) {
         const key = j * width + i;
-        let tile = this.tiles.get(key);
+        let tile = tiles.get(key);
         if (!tile) {
-          tile = growTile(i, j, this.mask, this.terrain, this.course);
-          this.tiles.set(key, tile);
+          tile = growTile(i, j, this.mask, this.terrain, this.course, group);
+          tiles.set(key, tile);
         }
         for (const p of tile) {
           const d2 = (p.x - x) ** 2 + (p.z - z) ** 2;
@@ -85,6 +101,5 @@ export class Undergrowth {
         }
       }
     }
-    for (const batch of this.batches) batch.upload();
   }
 }
