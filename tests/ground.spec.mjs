@@ -1,3 +1,4 @@
+import { HeartRate } from "../src/player/HeartRate.js";
 import { damp, bog, openBog } from "../src/terrain/Wetlands.js";
 import { test, expect } from "@playwright/test";
 import { GroundMovement } from "../src/player/GroundMovement.js";
@@ -120,12 +121,12 @@ test("surface speed changes within a single movement and combines with uphill an
   expect(p.x).toBeCloseTo((0.8 * (0.7 + 1.2)) / 2);
 });
 
-test("bogs slow running and damp ground keeps normal speed", () => {
+test("wetlands adjust speed and heart rate independently of actual ascent", () => {
   const hm = strip([2, 2, 2]);
-  for (const [type, expected] of [
-    [damp, 1],
-    [bog, 0.7],
-    [openBog, 0.4],
+  for (const [type, expected, grade] of [
+    [damp, 1, 0],
+    [bog, 1, 0.04],
+    [openBog, 0.8, 0.08],
   ]) {
     const ground = new GroundMovement(hm, { x: 0, z: 0 }, 0, hm, {
       wetlandAt: () => type,
@@ -135,6 +136,13 @@ test("bogs slow running and damp ground keeps normal speed", () => {
     const p = { x: 1, z: 0 };
     ground.move(p);
     expect(p.x).toBeCloseTo(expected);
+    expect(ground.ascent).toBe(0);
+    const heart = new HeartRate();
+    heart.bpm = 170;
+    heart.update(1, 1, ground.ascent + ground.wetlandLoad);
+    expect(heart.bpm).toBeCloseTo(170 + 1.5 * expected * grade, 6);
+    ground.move(p);
+    expect(ground.wetlandLoad).toBe(0);
   }
 });
 test("crossing into open bog slows the remaining steps", () => {
@@ -146,5 +154,6 @@ test("crossing into open bog slows the remaining steps", () => {
   });
   const p = { x: 1, z: 0 };
   ground.move(p);
-  expect(p.x).toBeCloseTo(0.7);
+  expect(p.x).toBeCloseTo(0.9);
+  expect(ground.wetlandLoad).toBeCloseTo(0.4 * 0.08);
 });

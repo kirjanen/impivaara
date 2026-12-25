@@ -1,4 +1,4 @@
-import { branchUV, drawBark } from "./Bark.js";
+import { branchUV, drawPineBark, drawSpruceBark } from "./Bark.js";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Material } from "@babylonjs/core/Materials/material";
 /** A single mipmapped branch mask, generated once and shared by every tree.
@@ -52,8 +52,8 @@ function branchTexture(scene) {
     }
   }
   ctx.restore();
-  drawBark(ctx, false);
-  drawBark(ctx, true);
+  drawSpruceBark(ctx);
+  drawPineBark(ctx);
   texture.hasAlpha = true;
   texture.update(false);
   return texture;
@@ -66,8 +66,8 @@ import { Color3 } from "@babylonjs/core/Maths/math";
 /** One alpha-tested, vertex-shaded mesh shared by all spruces.
  * @param {import("@babylonjs/core").Scene} scene
  * @param {StandardMaterial} material */
-export function createSpruce(scene, material) {
-  const tree = new Mesh("spruceSource", scene);
+export function createSpruce(scene, material, sapling = false) {
+  const tree = new Mesh(sapling ? "spruceSapling" : "spruceSource", scene);
   tree.isVisible = false;
   /** @type {number[]} */
   const positions = [];
@@ -85,7 +85,7 @@ export function createSpruce(scene, material) {
         (16 + (224 * angle) / circle) / 512,
         height < 0 ? 304 / 1024 : 1008 / 1024,
       );
-    if (wood) colors.push(0.081 * light, 0.048 * light, 0.027 * light, 1);
+    if (wood) colors.push(0.073 * light, 0.059 * light, 0.046 * light, 1);
     else colors.push(0.038 * light, 0.137 * light, 0.067 * light, 1);
     return positions.length / 3 - 1;
   }
@@ -100,13 +100,15 @@ export function createSpruce(scene, material) {
     indices.push(i, j, i + 1, i + 1, j, j + 1);
   }
   // Each whorl has a shaded core, raised ridges and uneven hanging tips.
-  for (let tier = 0; tier < 10; tier++) {
-    const t = tier / 9;
+  const tiers = sapling ? 6 : 10;
+  const branches = sapling ? 6 : 9;
+  for (let tier = 0; tier < tiers; tier++) {
+    const t = tier / (tiers - 1);
     const span = 2.1 - 1.74 * t;
     const y = 2.55 + 4.95 * t;
-    const step = circle / 9;
-    for (let i = 0; i < 9; i++) {
-      const n = tier * 9 + i;
+    const step = circle / branches;
+    for (let i = 0; i < branches; i++) {
+      const n = tier * branches + i;
       const a = i * step + tier * 2.4 + 0.07 * Math.sin(n * 17);
       const r = span * (0.94 + 0.11 * Math.sin(n * 27));
       const drop = (1.68 - 0.98 * t) * (1 + 0.13 * Math.sin(n * 4));
@@ -141,6 +143,8 @@ export function createSpruce(scene, material) {
       );
     }
   }
+  // Thin instance matrices specify the actual height of each sapling in metres.
+  if (sapling) for (let i = 0; i < positions.length; i++) positions[i] /= 7.5;
   const data = new VertexData();
   const normals = new Array(positions.length).fill(0);
   VertexData.ComputeNormals(positions, indices, normals);
@@ -156,6 +160,8 @@ export function createSpruce(scene, material) {
 
 /** @param {import("@babylonjs/core").Scene} scene */
 export function createNeedles(scene) {
+  const existing = scene.getMaterialByName("coniferNeedles");
+  if (existing instanceof StandardMaterial) return existing;
   const needles = new StandardMaterial("coniferNeedles", scene);
   needles.diffuseTexture = branchTexture(scene);
   needles.useAlphaFromDiffuseTexture = true;

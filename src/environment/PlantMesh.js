@@ -1,3 +1,4 @@
+import { createNeedles, createSpruce } from "./Spruce.js";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -21,8 +22,8 @@ class FoliageLighting extends MaterialPluginBase {
   }
 }
 
-/** @param {CanvasRenderingContext2D} ctx @param {boolean} spruce @param {()=>number} random */
-function drawWoody(ctx, spruce, random) {
+/** @param {CanvasRenderingContext2D} ctx @param {()=>number} random */
+function drawShrub(ctx, random) {
   ctx.lineCap = "round";
   /** @param {number} x @param {number} y @param {number} endX @param {number} endY @param {number} width @param {string} color */
   function stroke(x, y, endX, endY, width, color) {
@@ -32,32 +33,6 @@ function drawWoody(ctx, spruce, random) {
     ctx.moveTo(x, y);
     ctx.lineTo(endX, endY);
     ctx.stroke();
-  }
-  if (spruce) {
-    stroke(128, 256, 128, 12, 5, "#604536");
-    for (let tier = 0; tier < 10; tier++) {
-      const y = 216 - tier * 21;
-      for (const side of [-1, 1]) {
-        const length = (16 + 7 * (9 - tier)) * (0.75 + 0.35 * random());
-        for (let j = 0; j < length; j += 2) {
-          const x = 128 + side * j;
-          const h = y + 0.19 * j - (0.34 * j * j) / length;
-          const reach = 5 + random() * 11 * (1 - j / length);
-          stroke(x, h, x + side * reach, h + reach, 4, "#25452e");
-          stroke(
-            x,
-            h,
-            x + side * reach,
-            h - reach * (0.4 + random()),
-            3,
-            j > length * 0.75 ? "#789750" : "#487043",
-          );
-        }
-      }
-    }
-    for (let i = 0; i < 18; i++)
-      stroke(128, 28 - i, 120 + random() * 16, 18 - i * 0.8, 3, "#62874a");
-    return;
   }
   for (let i = 0; i < 13; i++) {
     const dx = (random() - 0.5) * 178;
@@ -93,8 +68,7 @@ function drawWoody(ctx, spruce, random) {
 /** @param {CanvasRenderingContext2D} ctx @param {string} name */
 function drawPlant(ctx, name) {
   const random = generator(931 + name.length);
-  if (name === "shrub" || name === "spruceSapling")
-    return drawWoody(ctx, name === "spruceSapling", random);
+  if (name === "shrub") return drawShrub(ctx, random);
   if (name === "grass" || name === "sedge") {
     const sedge = name === "sedge";
     for (let i = 0; i < 65; i++) {
@@ -166,7 +140,14 @@ function drawPlant(ctx, name) {
 
 /** @param {import("@babylonjs/core").Scene} scene @param {string} name */
 export function plantMesh(scene, name) {
-  const mesh = new Mesh(name, scene);
+  const mesh =
+    name === "spruceSapling"
+      ? createSpruce(scene, createNeedles(scene), true)
+      : new Mesh(name, scene);
+  mesh.isPickable = false;
+  mesh.alwaysSelectAsActiveMesh = true;
+  mesh.doNotSyncBoundingInfo = true;
+  if (name === "spruceSapling") return mesh;
   const texture = new DynamicTexture(name, 256, scene, true);
   drawPlant(/** @type {CanvasRenderingContext2D} */ (texture.getContext()), name);
   texture.hasAlpha = true;
@@ -200,7 +181,7 @@ export function plantMesh(scene, name) {
       [0.58, 1],
       [-0.58, 1],
     ]) {
-      const lean = name === "spruceSapling" ? 0 : name === "shrub" ? 0.12 : 0.3;
+      const lean = name === "shrub" ? 0.12 : 0.3;
       positions.push(x * c - y * s * lean, y * 1.08 - 0.08, x * s + y * c * lean);
       uvs.push(x < 0 ? 0 : 1, y);
       // All intersecting planes share one normal so their brightness matches.
@@ -216,8 +197,5 @@ export function plantMesh(scene, name) {
   data.normals = normals;
   data.colors = colors;
   data.applyToMesh(mesh);
-  mesh.isPickable = false;
-  mesh.alwaysSelectAsActiveMesh = true;
-  mesh.doNotSyncBoundingInfo = true;
   return mesh;
 }

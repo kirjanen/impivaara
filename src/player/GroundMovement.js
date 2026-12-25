@@ -5,6 +5,7 @@ import { surfaceHeight } from "../terrain/Surface.js";
 
 export class GroundMovement {
   ascent = 0;
+  wetlandLoad = 0;
   immersion = 0;
   /** @param {import("../terrain/HeightMap.js").default} hm
    * @param {{x:number,z:number}} start
@@ -29,6 +30,7 @@ export class GroundMovement {
    * @param {{x:number,z:number}} position */
   move(position, speedFactor = 1) {
     this.ascent = 0;
+    this.wetlandLoad = 0;
     const maxX = this.hm.getXsize() - 1,
       maxZ = this.hm.getZsize() - 1;
     const dx = (position.x - this.x) * speedFactor,
@@ -40,12 +42,15 @@ export class GroundMovement {
     for (let i = 0; i < steps; i++) {
       const depth = Math.max(0, this.waterLevel - bottom);
       let factor = 1 - (1 - swimSpeedRatio) * Math.min(1, depth / swimDepth);
+      let equivalentGrade = 0;
       if (depth === 0) {
         const wetland = this.terrain?.wetlandAt(this.x, this.z);
-        // Green thickets are drawn on top of grey outcrops.
-        if (wetland === openBog) factor *= 0.4;
-        else if (wetland === bog || this.terrain?.thickets.contains(this.x, this.z))
-          factor *= 0.7;
+        // Equivalent uphill grade affects heart rate only, not measured ascent.
+        if (wetland === openBog) {
+          factor *= 0.8;
+          equivalentGrade = 0.08;
+        } else if (wetland === bog) equivalentGrade = 0.04;
+        else if (this.terrain?.thickets.contains(this.x, this.z)) factor *= 0.7;
         else if (this.terrain?.isOutcrop(this.x, this.z)) factor *= 1.2;
         const nextX = Math.max(0, Math.min(maxX, this.x + dx / steps));
         const nextZ = Math.max(0, Math.min(maxZ, this.z + dz / steps));
@@ -58,8 +63,12 @@ export class GroundMovement {
           factor *= 1 - Math.min(0.4, Math.max(0, rise / run));
         }
       }
+      const oldX = this.x,
+        oldZ = this.z;
       this.x = Math.max(0, Math.min(maxX, this.x + (dx * factor) / steps));
       this.z = Math.max(0, Math.min(maxZ, this.z + (dz * factor) / steps));
+      if (equivalentGrade)
+        this.wetlandLoad += equivalentGrade * Math.hypot(this.x - oldX, this.z - oldZ);
       const before = this.cameraHeight(bottom);
       bottom = surfaceHeight(this.hm, this.x, this.z);
       // Ignore changes in lakebed height while floating.

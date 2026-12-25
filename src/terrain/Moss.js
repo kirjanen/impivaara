@@ -44,3 +44,51 @@ export function mossTexture() {
   }
   return new Uint8Array(pixels.buffer);
 }
+
+// Green tracks the rise from shaded cushion rims to bright shoot tips.
+// Blur across tile boundaries before differentiating to avoid sparkling pixels.
+/** @param {Uint8Array} pixels @param {number} size */
+export function mossNormals(pixels, size) {
+  const normals = new Uint8ClampedArray(pixels.length);
+  const horizontal = new Float32Array(size * size),
+    height = new Float32Array(size * size);
+  for (let z = 0; z < size; z++)
+    for (let x = 0; x < size; x++) {
+      const i = z * size + x;
+      const west = z * size + ((x + size - 1) % size),
+        east = z * size + ((x + 1) % size);
+      horizontal[i] =
+        (pixels[4 * west + 1] + 2 * pixels[4 * i + 1] + pixels[4 * east + 1]) / (4 * 255);
+    }
+  for (let i = 0; i < height.length; i++) {
+    height[i] =
+      (horizontal[(i + height.length - size) % height.length] +
+        2 * horizontal[i] +
+        horizontal[(i + size) % height.length]) /
+      4;
+  }
+  for (let z = 0; z < size; z++)
+    for (let x = 0; x < size; x++) {
+      const i = z * size + x;
+      let dx = 0,
+        dy = 0;
+      // Short baseline for individual leaves, wider baseline for the cushions.
+      for (const step of [1, 5]) {
+        const weight = step === 1 ? 1.25 : 0.65;
+        dx +=
+          weight *
+          (height[z * size + ((x + size - step) % size)] -
+            height[z * size + ((x + step) % size)]);
+        dy +=
+          weight *
+          (height[((z + size - step) % size) * size + x] -
+            height[((z + step) % size) * size + x]);
+      }
+      const scale = 127.5 / Math.sqrt(1 + dx * dx + dy * dy);
+      normals[4 * i] = 127.5 + scale * dx;
+      normals[4 * i + 1] = 127.5 + scale * dy;
+      normals[4 * i + 2] = 127.5 + scale;
+      normals[4 * i + 3] = 255;
+    }
+  return new Uint8Array(normals.buffer);
+}

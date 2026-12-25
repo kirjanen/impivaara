@@ -1,7 +1,7 @@
 import { Thickets } from "../src/environment/Thickets.js";
 import { randomStream } from "../src/seeds.js";
 import { selectCliffs, carveCliffs } from "../src/terrain/Cliffs.js";
-import { mossTexture } from "../src/terrain/Moss.js";
+import { mossNormals, mossTexture } from "../src/terrain/Moss.js";
 import { wetlands } from "../src/terrain/Wetlands.js";
 import { addKnolls } from "../src/terrain/Knolls.js";
 import { rockExposure } from "../src/terrain/RockExposure.js";
@@ -230,4 +230,21 @@ test("dry maps add a large thicket and small stands after the original stands", 
   expect(
     new Thickets({ getY: () => 0 }, randomStream("wet", "thickets")).patches,
   ).toHaveLength(0);
+});
+
+test("moss normals follow bright tips across both tile seams", () => {
+  const size = 32;
+  const pixels = new Uint8Array(size * size * 4);
+  pixels[1] = 255;
+  const normals = mossNormals(pixels, size);
+  const west = 4 * (size - 1),
+    north = 4 * size * (size - 1);
+  expect(normals[west]).toBeLessThan(128);
+  expect(normals[4]).toBeGreaterThan(128);
+  expect(normals[north + 1]).toBeLessThan(128);
+  expect(normals[4 * size + 1]).toBeGreaterThan(128);
+  for (const i of [west, north, 4, 4 * size, 4 * 16]) {
+    const [x, y, z] = normals.slice(i, i + 3);
+    expect(Math.hypot(x - 127.5, y - 127.5, z - 127.5) / 127.5).toBeCloseTo(1, 1);
+  }
 });

@@ -1,4 +1,4 @@
-import { mossTexture } from "./Moss.js";
+import { mossTexture, mossNormals } from "./Moss.js";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
@@ -58,7 +58,6 @@ class GroundCover extends MaterialPluginBase {
         float wet=1.0-smoothstep(0.05,1.25,vPositionW.y-(${config.terrain.waterLevel.toFixed(2)})+variation*0.6);
         float stone=smoothstep(${rockSlope}-0.13,${rockSlope}+0.13,site.r+variation*0.35);
         float spruce=smoothstep(0.08,0.95,site.b+variation*0.24);
-        float mossAmount=1.0-smoothstep(0.32,0.7,site.g+variation);
         float mossDetail=dot(baseColor.rgb,vec3(0.25,0.6,0.15));
         vec3 moss=baseColor.rgb*vec3(0.24,0.29,0.20)*(0.65+grain.b);
         vec3 soil=vec3(0.087,0.054,0.033)*(0.34+grain.b*1.35);
@@ -67,9 +66,9 @@ class GroundCover extends MaterialPluginBase {
         vec3 lichen=mix(vec3(0.086,0.091,0.079),vec3(0.253,0.262,0.226),tips);
         lichen*=(0.72+0.54*grain.b)*(0.68+0.64*patches.a);
         vec3 bedrock=vec3(0.146,0.14,0.14)*(0.32+grain.g)*(0.68+0.48*patches.b);
-        vec3 cover=mix(heath,moss,mossAmount);
+        vec3 cover=moss;
         cover=mix(cover,lichen,exposed*smoothstep(${lichenRidge}-0.145,${lichenRidge}+0.145,ridge));
-        cover=mix(cover,0.55*heath,spruce);
+        cover=mix(cover,0.68*moss,spruce);
         cover=mix(cover,bedrock,stone*exposed);
         float mire=smoothstep(0.05,0.55,zones.g);
         float sedge=smoothstep(0.52,0.98,zones.g);
@@ -88,6 +87,10 @@ class GroundCover extends MaterialPluginBase {
         }
         vec3 silt=mix(soil*0.58,bedrock*0.72,stone*exposed);
         vec3 bank=mix(silt,heath*0.78,smoothstep(0.35,0.94,1.0-wet));
+        #if defined(BUMP) && defined(NORMAL)
+          float bare=max(max(exposed,zones.b),max(wet,mire));
+          normalW=normalize(mix(normalW,normalize(vNormalW),0.85*bare));
+        #endif
         baseColor.rgb=mix(cover,bank,wet)*(0.88+0.24*patches.a);
  `,
     };
@@ -105,13 +108,22 @@ export default function createTerrainMaterial(
   cliffMask,
 ) {
   const material = new StandardMaterial("forestFloor", scene);
-  const moss = RawTexture.CreateRGBATexture(mossTexture(), 512, 512, scene, true, false);
+  const pixels = mossTexture();
+  const moss = RawTexture.CreateRGBATexture(pixels, 512, 512, scene, true, false);
   moss.wrapU = moss.wrapV = Texture.WRAP_ADDRESSMODE;
   moss.uScale = moss.vScale = 480;
   material.diffuseTexture = moss;
-  const bump = new Texture("./nurmi7.jpg", scene);
-  bump.uScale = bump.vScale = 128;
-  bump.level = 0.45;
+  const bump = RawTexture.CreateRGBATexture(
+    mossNormals(pixels, 512),
+    512,
+    512,
+    scene,
+    true,
+    false,
+  );
+  bump.wrapU = bump.wrapV = Texture.WRAP_ADDRESSMODE;
+  bump.uScale = moss.uScale;
+  bump.vScale = moss.vScale;
   material.bumpTexture = bump;
   material.specularColor = Color3.Black();
   const mask = RawTexture.CreateRGBATexture(

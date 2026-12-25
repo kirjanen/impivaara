@@ -134,7 +134,12 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
         webgl: game.engine.webGLVersion >= 1,
         terrain:
           game.ribbon.getTotalVertices() > 0 &&
-          game.ribbon.material.diffuseTexture.isReady(),
+          game.ribbon.material.diffuseTexture.isReady() &&
+          game.ribbon.material.bumpTexture.isReady() &&
+          game.ribbon.material.bumpTexture.uScale ===
+            game.ribbon.material.diffuseTexture.uScale &&
+          game.ribbon.material.bumpTexture.vScale ===
+            game.ribbon.material.diffuseTexture.vScale,
         map: game.map.mesh.material.diffuseTexture.isReady(),
         course: game.course.controls.length > 1,
         models:
@@ -207,6 +212,16 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     expect(singleBoulders).toBe(true);
     const layout = await page.evaluate(({ game, terrain, map, rocks, forest }) => {
       const { instances, course, map: paper } = window.__impivaara;
+      const scene = window.__impivaara.scene;
+      const sapling = scene.getMeshByName("spruceSapling");
+      const spruce = scene.getMeshByName("spruceSource");
+      if (
+        !sapling ||
+        sapling.material !== spruce.material ||
+        sapling.getTotalIndices() <= 36 ||
+        sapling.getTotalIndices() >= spruce.getTotalIndices()
+      )
+        throw new Error("Saplings must share spruce needles and use simpler 3D branches");
       const ctx = paper.paperTexture.getContext();
       const pixels = ctx.getImageData(0, 0, map.resolution, map.resolution).data;
       const scale = map.resolution / terrain.size;
@@ -794,7 +809,7 @@ test("Impivaara loads the course, counts down and starts the clock", async ({ pa
     await expect(results.locator("#race-summary dd").last()).toHaveText("10 m");
     await results.locator("form button").click();
     await checkRoute("Keskeytyskohta");
-    for (const asset of ["/mesh/lippu2.babylon", "/nurmi7.jpg", "/10922-normal.jpg"]) {
+    for (const asset of ["/mesh/lippu2.babylon", "/10922-normal.jpg"]) {
       expect(loaded.has(asset), "Missing asset: " + asset).toBe(true);
     }
   } finally {
